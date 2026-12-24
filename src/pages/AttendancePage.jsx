@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 import { useToast } from '../contexts/ToastContext'
+import { getLocalToday, parseLocalDate } from '../utils/date'
 
+const RELAWAN_OPTION = '__relawan__'
 const prayers = ['Subuh', 'Dzuhur', 'Ashar', 'Maghrib', 'Isya']
 
 function formatDate(date) {
@@ -24,27 +26,30 @@ function getInitials(name) {
 export default function AttendancePage() {
   const toast = useToast()
   const [selectedPrayer, setSelectedPrayer] = useState('Subuh')
-  const [selectedDate, setSelectedDate] = useState(() => {
-    const today = new Date()
-    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-  })
+  const [selectedDate, setSelectedDate] = useState(() => getLocalToday())
   const [petugas, setPetugas] = useState([])
   const [jadwalList, setJadwalList] = useState([])
   const [jadwalBulanan, setJadwalBulanan] = useState(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [penugasan, setPenugasan] = useState({
-    muadzin_utama_id: '',
-    muadzin_cadangan_id: '',
-    imam_utama_id: '',
-    imam_cadangan_id: '',
+    muadzin_id: '',
+    imam_id: '',
   })
+  const [relawanMode, setRelawanMode] = useState({
+    muadzin: false,
+    imam: false,
+  })
+  const [addingRelawanFor, setAddingRelawanFor] = useState(null) // 'muadzin' | 'imam' | null
+  const [newRelawanName, setNewRelawanName] = useState('')
+  const [savingRelawan, setSavingRelawan] = useState(false)
   const [savedPresensi, setSavedPresensi] = useState([])
   const [presensiWarning, setPresensiWarning] = useState('')
   const [pendingPresensi, setPendingPresensi] = useState([])
 
   const imamList = useMemo(() => petugas.filter((p) => p.role === 'imam'), [petugas])
   const muadzinList = useMemo(() => petugas.filter((p) => p.role === 'muadzin'), [petugas])
+  const relawanList = useMemo(() => petugas.filter((p) => p.role === 'relawan'), [petugas])
 
   const jadwalItem = useMemo(() => jadwalList.find((j) => j.nama_sholat === selectedPrayer), [jadwalList, selectedPrayer])
 
@@ -290,27 +295,91 @@ export default function AttendancePage() {
     setJadwalBulanan(data || null)
 
     if (data) {
+      const mId = data.muadzin_utama_id || ''
+      const iId = data.imam_utama_id || ''
+      const mObj = petugas.find((p) => p.id === mId)
+      const iObj = petugas.find((p) => p.id === iId)
       setPenugasan({
-        muadzin_utama_id: data.muadzin_utama_id || '',
-        muadzin_cadangan_id: data.muadzin_cadangan_id || '',
-        imam_utama_id: data.imam_utama_id || '',
-        imam_cadangan_id: data.imam_cadangan_id || '',
+        muadzin_id: mId,
+        imam_id: iId,
+      })
+      setRelawanMode({
+        muadzin: mObj?.role === 'relawan',
+        imam: iObj?.role === 'relawan',
       })
     } else {
       setPenugasan({
-        muadzin_utama_id: '',
-        muadzin_cadangan_id: '',
-        imam_utama_id: '',
-        imam_cadangan_id: '',
+        muadzin_id: '',
+        imam_id: '',
+      })
+      setRelawanMode({
+        muadzin: false,
+        imam: false,
       })
     }
+    setAddingRelawanFor(null)
+    setNewRelawanName('')
   }
 
-  const handleChange = (field, value) => {
-    setPenugasan((prev) => ({
-      ...prev,
-      [field]: value || null,
-    }))
+  const handlePrimarySelect = (roleKey, value) => {
+    const field = roleKey === 'muadzin' ? 'muadzin_id' : 'imam_id'
+    if (value === RELAWAN_OPTION) {
+      setRelawanMode((prev) => ({ ...prev, [roleKey]: true }))
+      setPenugasan((prev) => ({ ...prev, [field]: '' }))
+      return
+    }
+    setRelawanMode((prev) => ({ ...prev, [roleKey]: false }))
+    if (addingRelawanFor === roleKey) {
+      setAddingRelawanFor(null)
+      setNewRelawanName('')
+    }
+    setPenugasan((prev) => ({ ...prev, [field]: value || '' }))
+  }
+
+  const handleRelawanSelect = (roleKey, value) => {
+    const field = roleKey === 'muadzin' ? 'muadzin_id' : 'imam_id'
+    setPenugasan((prev) => ({ ...prev, [field]: value || '' }))
+  }
+
+  const handleAddRelawan = async (roleKey) => {
+    const nama = newRelawanName.trim()
+    if (!nama) {
+      toast.addToast('Masukkan nama relawan terlebih dahulu', 'warning')
+      return
+    }
+
+    setSavingRelawan(true)
+    try {
+      const { data: inserted, error } = await supabase
+        .from('petugas')
+        .insert({
+          nama,
+          role: 'relawan',
+          tipe_honor: 'bulanan',
+          honor_bulanan: 0,
+          honor_per_hadir: 0,
+          is_active: true,
+        })
+        .select('*')
+        .single()
+
+      if (error) {
+        toast.addToast('Gagal menambahkan relawan: ' + error.message, 'error')
+        return
+      }
+
+      setPetugas((prev) => [...prev, inserted].sort((a, b) => (a.nama || '').localeCompare(b.nama || '', 'id')))
+      const field = roleKey === 'muadzin' ? 'muadzin_id' : 'imam_id'
+      setPenugasan((prev) => ({ ...prev, [field]: inserted.id }))
+      setRelawanMode((prev) => ({ ...prev, [roleKey]: true }))
+      setNewRelawanName('')
+      setAddingRelawanFor(null)
+      toast.addToast(`Relawan "${inserted.nama}" berhasil ditambahkan dan dipilih!`, 'success')
+    } catch (err) {
+      toast.addToast('Terjadi kesalahan saat menambahkan relawan', 'error')
+    } finally {
+      setSavingRelawan(false)
+    }
   }
 
   const handleSave = async () => {
@@ -319,28 +388,14 @@ export default function AttendancePage() {
 
     const rawRecords = [
       {
-        petugas_id: penugasan.muadzin_utama_id,
+        petugas_id: penugasan.muadzin_id,
         jadwal_id: jadwalItem.id,
         tanggal: selectedDate,
         status: 'hadir',
         peran: 'muadzin',
       },
       {
-        petugas_id: penugasan.muadzin_cadangan_id,
-        jadwal_id: jadwalItem.id,
-        tanggal: selectedDate,
-        status: 'hadir',
-        peran: 'muadzin',
-      },
-      {
-        petugas_id: penugasan.imam_utama_id,
-        jadwal_id: jadwalItem.id,
-        tanggal: selectedDate,
-        status: 'hadir',
-        peran: 'imam',
-      },
-      {
-        petugas_id: penugasan.imam_cadangan_id,
+        petugas_id: penugasan.imam_id,
         jadwal_id: jadwalItem.id,
         tanggal: selectedDate,
         status: 'hadir',
@@ -454,7 +509,7 @@ export default function AttendancePage() {
         <div className="p-4 md:p-6 border-b border-outline-variant bg-surface-bright flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
           <h3 className="font-h3 text-h3 text-on-surface text-left">Penugasan Petugas - {selectedPrayer}</h3>
           <span className="bg-secondary-container/30 text-on-secondary-container px-3 py-1 rounded-md font-label-sm text-label-sm border border-secondary-container/50 self-start sm:self-auto">
-            {formatDate(new Date(selectedDate))}
+            {formatDate(parseLocalDate(selectedDate))}
           </span>
         </div>
 
@@ -473,83 +528,199 @@ export default function AttendancePage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
               {/* Kolom Muadzin */}
-              <div className="space-y-3 md:space-y-4">
-                <div className="flex items-center gap-2 mb-3 md:mb-4">
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 mb-2">
                   <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 shrink-0">
                     <span className="material-symbols-outlined text-sm">volume_up</span>
                   </div>
                   <h4 className="font-h3 text-h3 text-on-surface">Muadzin</h4>
                 </div>
 
-                <div className="space-y-3">
-                  <div>
-                    <label className="font-label-md text-label-md text-on-surface block mb-1">Utama</label>
-                    <select
-                      className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
-                      value={penugasan.muadzin_utama_id || ''}
-                      onChange={(e) => handleChange('muadzin_utama_id', e.target.value)}
-                    >
-                      <option value="">-- Pilih Muadzin --</option>
+                <div>
+                  <label className="font-label-md text-label-md text-on-surface block mb-1">Petugas Muadzin</label>
+                  <select
+                    className="w-full px-3 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
+                    value={relawanMode.muadzin ? RELAWAN_OPTION : penugasan.muadzin_id || ''}
+                    onChange={(e) => handlePrimarySelect('muadzin', e.target.value)}
+                  >
+                    <option value="">-- Pilih Muadzin --</option>
+                    <optgroup label="Muadzin">
                       {muadzinList.map((p) => (
                         <option key={p.id} value={p.id}>{p.nama}</option>
                       ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="font-label-md text-label-md text-on-surface block mb-1">Cadangan</label>
-                    <select
-                      className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
-                      value={penugasan.muadzin_cadangan_id || ''}
-                      onChange={(e) => handleChange('muadzin_cadangan_id', e.target.value)}
-                    >
-                      <option value="">-- Pilih Cadangan --</option>
+                    </optgroup>
+                    <optgroup label="Imam">
                       {imamList.map((p) => (
                         <option key={p.id} value={p.id}>{p.nama}</option>
                       ))}
-                    </select>
-                  </div>
+                    </optgroup>
+                    <option value={RELAWAN_OPTION}>Relawan</option>
+                  </select>
                 </div>
+
+                {relawanMode.muadzin && (
+                  <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5">
+                    <div>
+                      <label className="text-xs font-semibold text-amber-900 block mb-1">Pilih Relawan (Muadzin)</label>
+                      <select
+                        className="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"
+                        value={penugasan.muadzin_id || ''}
+                        onChange={(e) => handleRelawanSelect('muadzin', e.target.value)}
+                      >
+                        <option value="">-- Pilih Relawan --</option>
+                        {relawanList.map((p) => (
+                          <option key={p.id} value={p.id}>{p.nama}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {addingRelawanFor === 'muadzin' ? (
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newRelawanName}
+                          onChange={(e) => setNewRelawanName(e.target.value)}
+                          placeholder="Nama relawan baru..."
+                          className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-sm outline-none focus:border-primary"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              handleAddRelawan('muadzin')
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleAddRelawan('muadzin')}
+                          disabled={savingRelawan}
+                          className="px-3 py-1.5 rounded-lg bg-primary-container text-white text-xs font-semibold hover:bg-primary disabled:opacity-50"
+                        >
+                          {savingRelawan ? '...' : 'Simpan'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAddingRelawanFor(null)
+                            setNewRelawanName('')
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:bg-surface-container-high"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddingRelawanFor('muadzin')
+                          setNewRelawanName('')
+                        }}
+                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-amber-400 text-amber-900 text-xs font-semibold hover:bg-amber-100/70 transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">person_add</span>
+                        Tambah Relawan Baru
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Kolom Imam */}
-              <div className="space-y-3 md:space-y-4">
-                <div className="flex items-center gap-2 mb-3 md:mb-4">
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 mb-2">
                   <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 shrink-0">
                     <span className="material-symbols-outlined text-sm">mosque</span>
                   </div>
                   <h4 className="font-h3 text-h3 text-on-surface">Imam</h4>
                 </div>
 
-                <div className="space-y-3">
-                  <div>
-                    <label className="font-label-md text-label-md text-on-surface block mb-1">Utama</label>
-                    <select
-                      className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
-                      value={penugasan.imam_utama_id || ''}
-                      onChange={(e) => handleChange('imam_utama_id', e.target.value)}
-                    >
-                      <option value="">-- Pilih Imam --</option>
+                <div>
+                  <label className="font-label-md text-label-md text-on-surface block mb-1">Petugas Imam</label>
+                  <select
+                    className="w-full px-3 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
+                    value={relawanMode.imam ? RELAWAN_OPTION : penugasan.imam_id || ''}
+                    onChange={(e) => handlePrimarySelect('imam', e.target.value)}
+                  >
+                    <option value="">-- Pilih Imam --</option>
+                    <optgroup label="Imam">
                       {imamList.map((p) => (
                         <option key={p.id} value={p.id}>{p.nama}</option>
                       ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="font-label-md text-label-md text-on-surface block mb-1">Cadangan</label>
-                    <select
-                      className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
-                      value={penugasan.imam_cadangan_id || ''}
-                      onChange={(e) => handleChange('imam_cadangan_id', e.target.value)}
-                    >
-                      <option value="">-- Pilih Cadangan --</option>
+                    </optgroup>
+                    <optgroup label="Muadzin">
                       {muadzinList.map((p) => (
                         <option key={p.id} value={p.id}>{p.nama}</option>
                       ))}
-                    </select>
-                  </div>
+                    </optgroup>
+                    <option value={RELAWAN_OPTION}>Relawan</option>
+                  </select>
                 </div>
+
+                {relawanMode.imam && (
+                  <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5">
+                    <div>
+                      <label className="text-xs font-semibold text-amber-900 block mb-1">Pilih Relawan (Imam)</label>
+                      <select
+                        className="w-full px-3 py-2 rounded-lg border border-amber-300 bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"
+                        value={penugasan.imam_id || ''}
+                        onChange={(e) => handleRelawanSelect('imam', e.target.value)}
+                      >
+                        <option value="">-- Pilih Relawan --</option>
+                        {relawanList.map((p) => (
+                          <option key={p.id} value={p.id}>{p.nama}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {addingRelawanFor === 'imam' ? (
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newRelawanName}
+                          onChange={(e) => setNewRelawanName(e.target.value)}
+                          placeholder="Nama relawan baru..."
+                          className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-sm outline-none focus:border-primary"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              handleAddRelawan('imam')
+                            }
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleAddRelawan('imam')}
+                          disabled={savingRelawan}
+                          className="px-3 py-1.5 rounded-lg bg-primary-container text-white text-xs font-semibold hover:bg-primary disabled:opacity-50"
+                        >
+                          {savingRelawan ? '...' : 'Simpan'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAddingRelawanFor(null)
+                            setNewRelawanName('')
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg border border-outline-variant text-xs text-on-surface-variant hover:bg-surface-container-high"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddingRelawanFor('imam')
+                          setNewRelawanName('')
+                        }}
+                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-amber-400 text-amber-900 text-xs font-semibold hover:bg-amber-100/70 transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">person_add</span>
+                        Tambah Relawan Baru
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -591,7 +762,7 @@ export default function AttendancePage() {
                 <tbody className="font-body-sm text-body-sm text-on-surface divide-y divide-outline-variant">
                   {pendingPresensi.map((record) => (
                     <tr key={record.id}>
-                      <td className="p-3 md:p-4 whitespace-nowrap">{formatDate(new Date(record.tanggal))}</td>
+                      <td className="p-3 md:p-4 whitespace-nowrap">{formatDate(parseLocalDate(record.tanggal))}</td>
                       <td className="p-3 md:p-4 whitespace-nowrap">{selectedPrayer}</td>
                       <td className="p-3 md:p-4 whitespace-nowrap font-medium">{record.nama}</td>
                       <td className="p-3 md:p-4 whitespace-nowrap">{record.role}</td>
@@ -651,7 +822,7 @@ export default function AttendancePage() {
                 <tbody className="font-body-sm text-body-sm text-on-surface divide-y divide-outline-variant">
                   {savedPresensi.map((record) => (
                     <tr key={record.id} className={record.hasAssignment ? '' : 'bg-tertiary/5'}>
-                      <td className="p-3 md:p-4 whitespace-nowrap">{formatDate(new Date(record.tanggal))}</td>
+                      <td className="p-3 md:p-4 whitespace-nowrap">{formatDate(parseLocalDate(record.tanggal))}</td>
                       <td className="p-3 md:p-4 whitespace-nowrap">{selectedPrayer}</td>
                       <td className="p-3 md:p-4 whitespace-nowrap font-medium">{record.nama}</td>
                       <td className="p-3 md:p-4 whitespace-nowrap">

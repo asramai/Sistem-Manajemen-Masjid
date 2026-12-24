@@ -126,9 +126,11 @@ export async function fetchPayrollRoster(supabase, { startDate, endDate, petugas
     })
 
     const gaji =
-      p.tipe_honor === 'per_hadir'
-        ? (hadirImam + hadirMuadzin) * (p.honor_per_hadir || 0)
-        : p.honor_bulanan || 0
+      p.role === 'relawan'
+        ? 0
+        : p.tipe_honor === 'per_hadir'
+          ? (hadirImam + hadirMuadzin) * (p.honor_per_hadir || 0)
+          : p.honor_bulanan || 0
 
     return {
       id: p.id,
@@ -152,6 +154,21 @@ export async function fetchPayrollRoster(supabase, { startDate, endDate, petugas
       gaji,
       total: transport + gaji,
     }
+  })
+
+  const rolePriority = {
+    imam: 0,
+    muadzin: 1,
+    bilal: 2,
+    marbot: 3,
+    relawan: 4,
+  }
+
+  roster.sort((a, b) => {
+    const pa = rolePriority[a.role] ?? 9
+    const pb = rolePriority[b.role] ?? 9
+    if (pa !== pb) return pa - pb
+    return (a.nama || '').localeCompare(b.nama || '', 'id')
   })
 
   return {

@@ -7,7 +7,7 @@ import { getMonthRange, getYearOptions } from '../utils/date'
 import { fetchPayrollRoster } from '../utils/payroll'
 
 const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
-const roles = ['Semua', 'Imam', 'Muadzin', 'Bilal', 'Marbot']
+const roles = ['Semua', 'Imam', 'Muadzin', 'Relawan', 'Bilal', 'Marbot']
 const prayers = ['Subuh', 'Dzuhur', 'Ashar', 'Maghrib', 'Isya', 'Jumat']
 
 function formatCurrency(value) {
@@ -40,12 +40,13 @@ function RosterTable({ roster }) {
   const roleBadge = (role) => {
     if (role.includes('imam')) return 'bg-primary text-on-primary'
     if (role === 'muadzin') return 'bg-surface-variant text-on-surface-variant'
+    if (role === 'relawan') return 'bg-amber-100 text-amber-800'
     if (role === 'bilal') return 'bg-emerald-100 text-emerald-800'
     return 'bg-surface-variant text-on-surface-variant'
   }
 
   const roleLabel = (role) => {
-    const labels = { imam: 'Imam', muadzin: 'Muadzin', bilal: 'Bilal', marbot: 'Marbot' }
+    const labels = { imam: 'Imam', muadzin: 'Muadzin', relawan: 'Relawan', bilal: 'Bilal', marbot: 'Marbot' }
     return labels[role] || role
   }
 
@@ -246,7 +247,9 @@ export default function LaporanGaji() {
 
   const handleDownload = async (type) => {
     setShowDownloadMenu(false)
-    const rows = buildExportRows(filteredRoster)
+    // Cetak & unduh laporan hanya menampilkan petugas tetap (Imam & Muadzin), tanpa Relawan
+    const exportItems = filteredRoster.filter((item) => item.role === 'imam' || item.role === 'muadzin')
+    const rows = buildExportRows(exportItems)
 
     if (type === 'pdf') {
       navigate(`/cetak-laporan?bulan=${selectedMonth}&tahun=${selectedYear}`)

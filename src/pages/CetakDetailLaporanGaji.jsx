@@ -52,7 +52,7 @@ export default function CetakDetailLaporanGaji() {
     }
 
     setProfil(profilData)
-    setRoster(rosterData)
+    setRoster(rosterData.filter((item) => item.role === 'imam' || item.role === 'muadzin'))
     setLoading(false)
   }
 
