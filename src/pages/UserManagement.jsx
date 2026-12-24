@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
+import { useToast } from '../contexts/ToastContext'
 import { useNavigate, Navigate } from 'react-router-dom'
 
 const petugasRoles = ['imam', 'muadzin', 'bilal', 'marbot']
@@ -45,6 +46,7 @@ function formatCurrency(value) {
 }
 
 function PetugasModal({ isOpen, petugas, onClose, onSuccess }) {
+  const { addToast } = useToast()
   const [form, setForm] = useState({
     nama: '',
     role: 'imam',
@@ -162,7 +164,7 @@ function PetugasModal({ isOpen, petugas, onClose, onSuccess }) {
       const { data } = supabase.storage.from('petugas-avatar').getPublicUrl(filePath)
       setForm((prev) => ({ ...prev, avatar_url: data.publicUrl }))
     } catch (err) {
-      alert('Gagal upload foto: ' + (err.message || err))
+      addToast('Gagal upload foto: ' + (err.message || err), 'error')
     } finally {
       setUploading(false)
     }
@@ -470,6 +472,7 @@ function DeleteConfirmModal({ isOpen, onClose, onConfirm, title, subtitle }) {
 
 export default function UserManagement() {
   const { profile, signOut } = useAuth()
+  const { addToast } = useToast()
   const navigate = useNavigate()
 
   if (profile?.role !== 'super_admin') {
@@ -559,7 +562,7 @@ export default function UserManagement() {
       .eq('id', id)
 
     if (error) {
-      alert('Gagal mengubah peran: ' + error.message)
+      addToast('Gagal mengubah peran: ' + error.message, 'error')
     } else {
       setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role: newRole } : u)))
     }
@@ -580,7 +583,7 @@ export default function UserManagement() {
     if (!deletingPetugas?.id) return
     const { error } = await supabase.from('petugas').delete().eq('id', deletingPetugas.id)
     if (error) {
-      alert('Gagal menghapus petugas: ' + error.message)
+      addToast('Gagal menghapus petugas: ' + error.message, 'error')
     } else {
       setPetugasList((prev) => prev.filter((p) => p.id !== deletingPetugas.id))
     }
@@ -608,10 +611,10 @@ export default function UserManagement() {
     }
 
     if (result.error) {
-      alert('Gagal menyimpan profil: ' + result.error.message)
+      addToast('Gagal menyimpan profil: ' + result.error.message, 'error')
     } else {
       setProfilMasjid(result.data?.[0])
-      alert('Profil masjid berhasil disimpan!')
+      addToast('Profil masjid berhasil disimpan!', 'success')
     }
     setSavingProfil(false)
   }
@@ -619,7 +622,7 @@ export default function UserManagement() {
   const handleSaveUser = async (e) => {
     e.preventDefault()
     if ((userForm.password || '').length < 8) {
-      alert('Password minimal 8 karakter.')
+      addToast('Password minimal 8 karakter.', 'warning')
       return
     }
     setSavingUser(true)
@@ -641,13 +644,13 @@ export default function UserManagement() {
       }
       if (data?.error) throw new Error(data.error)
 
-      alert('Akun berhasil dibuat!')
+      addToast('Akun berhasil dibuat!', 'success')
       setUserForm({ nama: '', email: '', password: '', role: 'admin', phone: '', petugas_id: '' })
       setUserModalOpen(false)
       fetchData()
       fetchPetugasWithoutAccount()
     } catch (err) {
-      alert('Gagal membuat akun: ' + (err.message || err))
+      addToast('Gagal membuat akun: ' + (err.message || err), 'error')
     } finally {
       setSavingUser(false)
     }
@@ -759,7 +762,7 @@ export default function UserManagement() {
                     const { data } = supabase.storage.from('logo').getPublicUrl(filePath)
                     document.getElementById('logo_url').value = data.publicUrl
                   } catch (err) {
-                    alert('Gagal upload logo: ' + (err.message || err))
+                    addToast('Gagal upload logo: ' + (err.message || err), 'error')
                   }
                 }} />
               </div>

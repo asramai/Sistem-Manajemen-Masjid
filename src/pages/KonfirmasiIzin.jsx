@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { useAuth } from '../contexts/AuthContext'
+import { useToast } from '../contexts/ToastContext'
 import { supabase } from '../lib/supabase'
 import { getLocalToday, getMonthRange } from '../utils/date'
 
@@ -21,6 +22,7 @@ const statusLabels = {
 
 export default function KonfirmasiIzin() {
   const { profile, session } = useAuth()
+  const { addToast } = useToast()
   const [activeTab, setActiveTab] = useState('pengajuan')
   const [izinList, setIzinList] = useState([])
   const [loading, setLoading] = useState(true)
@@ -141,7 +143,7 @@ export default function KonfirmasiIzin() {
       const { data } = supabase.storage.from('petugas-avatar').getPublicUrl(filePath)
       setForm((prev) => ({ ...prev, bukti_url: data.publicUrl }))
     } catch (err) {
-      alert('Gagal upload bukti: ' + (err.message || err))
+      addToast('Gagal upload bukti: ' + (err.message || err), 'error')
     } finally {
       setUploading(false)
     }
@@ -150,7 +152,7 @@ export default function KonfirmasiIzin() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!petugasId) {
-      alert('Data petugas tidak ditemukan. Hubungi admin.')
+      addToast('Data petugas tidak ditemukan. Hubungi admin.', 'error')
       return
     }
     setSaving(true)
@@ -169,9 +171,9 @@ export default function KonfirmasiIzin() {
       .insert([data])
 
     if (error) {
-      alert('Gagal mengirim konfirmasi: ' + error.message)
+      addToast('Gagal mengirim konfirmasi: ' + error.message, 'error')
     } else {
-      alert('Konfirmasi izin berhasil dikirim!')
+      addToast('Konfirmasi izin berhasil dikirim!', 'success')
       setShowForm(false)
       setForm({
         tanggal: getLocalToday(),
@@ -192,7 +194,7 @@ export default function KonfirmasiIzin() {
       .eq('id', izin.id)
 
     if (error) {
-      alert('Gagal menyetujui: ' + error.message)
+      addToast('Gagal menyetujui: ' + error.message, 'error')
     } else {
       setActionNotes((prev) => ({ ...prev, [izin.id]: '' }))
       fetchIzin()
@@ -202,7 +204,7 @@ export default function KonfirmasiIzin() {
   const handleReject = async (izin) => {
     const catatan = actionNotes[izin.id]?.trim()
     if (!catatan) {
-      alert('Masukkan alasan penolakan')
+      addToast('Masukkan alasan penolakan', 'warning')
       return
     }
     const { error } = await supabase
@@ -211,7 +213,7 @@ export default function KonfirmasiIzin() {
       .eq('id', izin.id)
 
     if (error) {
-      alert('Gagal menolak: ' + error.message)
+      addToast('Gagal menolak: ' + error.message, 'error')
     } else {
       setActionNotes((prev) => ({ ...prev, [izin.id]: '' }))
       fetchIzin()
@@ -221,7 +223,7 @@ export default function KonfirmasiIzin() {
   const handleReturn = async (izin) => {
     const catatan = actionNotes[izin.id]?.trim()
     if (!catatan) {
-      alert('Masukkan alasan pengembalian')
+      addToast('Masukkan alasan pengembalian', 'warning')
       return
     }
     const { error } = await supabase
@@ -230,7 +232,7 @@ export default function KonfirmasiIzin() {
       .eq('id', izin.id)
 
     if (error) {
-      alert('Gagal mengembalikan: ' + error.message)
+      addToast('Gagal mengembalikan: ' + error.message, 'error')
     } else {
       setActionNotes((prev) => ({ ...prev, [izin.id]: '' }))
       fetchIzin()
@@ -267,9 +269,9 @@ export default function KonfirmasiIzin() {
       .eq('id', editingId)
 
     if (error) {
-      alert('Gagal menyimpan perubahan: ' + error.message)
+      addToast('Gagal menyimpan perubahan: ' + error.message, 'error')
     } else {
-      alert('Perubahan berhasil disimpan')
+      addToast('Perubahan berhasil disimpan', 'success')
       handleCancelEdit()
       fetchIzin()
     }

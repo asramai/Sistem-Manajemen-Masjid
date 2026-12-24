@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
+import { useToast } from '../contexts/ToastContext'
 import { getMonthRange, getYearOptions } from '../utils/date'
 
 const daysOfWeek = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
@@ -9,6 +10,7 @@ const allSholat = ['Subuh', 'Dzuhur', 'Ashar', 'Maghrib', 'Isya', 'Jumat']
 
 export default function JadwalPerBulan() {
   const { profile } = useAuth()
+  const { addToast } = useToast()
   const [petugasList, setPetugasList] = useState([])
   const [jadwalBulanan, setJadwalBulanan] = useState([])
   const [loading, setLoading] = useState(true)
@@ -129,9 +131,9 @@ export default function JadwalPerBulan() {
       const results = await Promise.all(promises)
       const hasError = results.some((r) => r.error)
       if (hasError) {
-        alert('Gagal menyimpan beberapa data')
+        addToast('Gagal menyimpan beberapa data', 'error')
       } else {
-        alert(`Jadwal ${selectedDates.length} tanggal × ${selectedSholat.length} sholat berhasil disimpan!`)
+        addToast(`Jadwal ${selectedDates.length} tanggal × ${selectedSholat.length} sholat berhasil disimpan!`, 'success')
         setSelectedDates([])
         setSelectedSholat([])
         setForm({
@@ -143,7 +145,7 @@ export default function JadwalPerBulan() {
         })
       }
     } catch (err) {
-      alert('Terjadi kesalahan saat menyimpan')
+      addToast('Terjadi kesalahan saat menyimpan', 'error')
     } finally {
       setSaving(false)
     }
@@ -186,7 +188,7 @@ export default function JadwalPerBulan() {
 
     try {
       await Promise.all(promises)
-      alert(`Jadwal berhasil diterapkan ke ${daysInMonth} hari di bulan ini!`)
+      addToast(`Jadwal berhasil diterapkan ke ${daysInMonth} hari di bulan ini!`, 'success')
       setSelectedDates([])
       setSelectedSholat([])
       setForm({
@@ -197,7 +199,7 @@ export default function JadwalPerBulan() {
         is_jumat_manual: false,
       })
     } catch (err) {
-      alert('Gagal menerapkan jadwal')
+      addToast('Gagal menerapkan jadwal', 'error')
     } finally {
       setSaving(false)
     }
