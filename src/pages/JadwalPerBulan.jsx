@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
+import { getMonthRange, getYearOptions } from '../utils/date'
 
 const daysOfWeek = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
 const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -54,9 +55,7 @@ export default function JadwalPerBulan() {
 
   const fetchJadwalBulanan = async () => {
     setLoading(true)
-    const startDate = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-01`
-    const nextMonth = selectedMonth + 2
-    const endDate = `${selectedYear}-${String(nextMonth > 12 ? nextMonth - 12 : nextMonth).padStart(2, '0')}-01`
+    const { startDate, endDate } = getMonthRange(selectedYear, selectedMonth)
 
     const { data } = await supabase
       .from('jadwal_bulanan')
@@ -318,7 +317,7 @@ export default function JadwalPerBulan() {
                   setSelectedDates([])
                 }}
               >
-                {[2024, 2025, 2026, 2027].map((year) => (
+                {getYearOptions().map((year) => (
                   <option key={year} value={year}>{year}</option>
                 ))}
               </select>
@@ -452,7 +451,7 @@ export default function JadwalPerBulan() {
                     setSelectedDates([])
                   }}
                 >
-                  {[2024, 2025, 2026, 2027].map((year) => (
+                  {getYearOptions().map((year) => (
                     <option key={year} value={year}>{year}</option>
                   ))}
                 </select>

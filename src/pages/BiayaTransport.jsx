@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { useToast } from '../contexts/ToastContext'
 
 const prayers = ['Subuh', 'Dzuhur', 'Ashar', 'Maghrib', 'Isya', 'Jumat']
 const roles = ['imam', 'muadzin']
@@ -13,6 +14,7 @@ function formatCurrency(value) {
 }
 
 export default function BiayaTransport() {
+  const { addToast } = useToast()
   const [biayaMap, setBiayaMap] = useState({})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -52,44 +54,31 @@ export default function BiayaTransport() {
 
   const handleSave = async () => {
     setSaving(true)
-    const promises = []
+    const rows = []
 
     for (const sholat of prayers) {
       for (const peran of roles) {
-        const nominal = biayaMap[sholat]?.[peran] || 0
-
-        const { data: existing } = await supabase
-          .from('biaya_transport')
-          .select('id')
-          .eq('nama_sholat', sholat)
-          .eq('peran', peran)
-          .maybeSingle()
-
-        const data = {
+        rows.push({
           nama_sholat: sholat,
           peran,
-          nominal,
-        }
-
-        if (existing) {
-          promises.push(supabase.from('biaya_transport').update(data).eq('id', existing.id))
-        } else {
-          promises.push(supabase.from('biaya_transport').insert([data]))
-        }
+          nominal: biayaMap[sholat]?.[peran] || 0,
+        })
       }
     }
 
     try {
-      const results = await Promise.all(promises)
-      const hasError = results.some((r) => r.error)
-      if (hasError) {
-        alert('Gagal menyimpan beberapa data')
+      const { error } = await supabase
+        .from('biaya_transport')
+        .upsert(rows, { onConflict: 'nama_sholat,peran' })
+
+      if (error) {
+        addToast('Gagal menyimpan biaya transport: ' + error.message, 'error')
       } else {
-        alert('Biaya transport berhasil disimpan!')
+        addToast('Biaya transport berhasil disimpan!', 'success')
         fetchData()
       }
     } catch (err) {
-      alert('Terjadi kesalahan saat menyimpan')
+      addToast('Terjadi kesalahan saat menyimpan', 'error')
     } finally {
       setSaving(false)
     }

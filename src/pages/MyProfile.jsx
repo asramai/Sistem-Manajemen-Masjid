@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../contexts/AuthContext'
+import { useToast } from '../contexts/ToastContext'
 import { supabase } from '../lib/supabase'
 
 function formatCurrency(value) {
@@ -11,7 +12,8 @@ function formatCurrency(value) {
 }
 
 export default function MyProfile() {
-  const { profile, session } = useAuth()
+  const { profile, session, refreshProfile } = useAuth()
+  const { addToast } = useToast()
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({
@@ -83,14 +85,15 @@ export default function MyProfile() {
       setUploading(true)
       const resizedFile = await resizeImage(file, 400, 400, 0.8)
       const fileExt = 'webp'
-      const fileName = `${Math.random()}.${fileExt}`
+      const fileName = `${crypto.randomUUID()}.${fileExt}`
       const filePath = `petugas/${fileName}`
       const { error: uploadError } = await supabase.storage.from('petugas-avatar').upload(filePath, resizedFile)
       if (uploadError) throw uploadError
       const { data } = supabase.storage.from('petugas-avatar').getPublicUrl(filePath)
       setForm((prev) => ({ ...prev, avatar_url: data.publicUrl }))
+      addToast('Foto berhasil diunggah. Klik Simpan untuk menerapkan.', 'info')
     } catch (err) {
-      alert('Gagal upload foto: ' + (err.message || err))
+      addToast('Gagal upload foto: ' + (err.message || err), 'error')
     } finally {
       setUploading(false)
     }
@@ -128,9 +131,10 @@ export default function MyProfile() {
         if (updatePasswordError) throw updatePasswordError
       }
 
+      await refreshProfile()
       setMessage('Profil berhasil disimpan!')
+      addToast('Profil berhasil disimpan!', 'success')
       setEditing(false)
-      window.location.reload()
     } catch (err) {
       setMessage('Gagal menyimpan: ' + (err.message || err))
     } finally {

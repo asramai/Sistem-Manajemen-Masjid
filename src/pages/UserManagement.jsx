@@ -618,45 +618,34 @@ export default function UserManagement() {
 
   const handleSaveUser = async (e) => {
     e.preventDefault()
+    if ((userForm.password || '').length < 8) {
+      alert('Password minimal 8 karakter.')
+      return
+    }
     setSavingUser(true)
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email: userForm.email,
-        password: userForm.password,
-        options: {
-          data: {
-            nama: userForm.nama,
-            role: userForm.role,
-            phone: userForm.phone || null,
-          },
+      const { data, error } = await supabase.functions.invoke('create-user', {
+        body: {
+          email: userForm.email.trim(),
+          password: userForm.password,
+          nama: userForm.nama.trim(),
+          role: userForm.role,
+          phone: userForm.phone || null,
+          petugas_id: userForm.role === 'petugas' ? userForm.petugas_id || null : null,
         },
       })
 
-      if (error) throw error
-
-      const userId = data.user?.id
-      if (!userId) throw new Error('Gagal membuat akun')
-
-      if (userForm.role === 'petugas' && userForm.petugas_id) {
-        const { error: updatePetugasError } = await supabase
-          .from('petugas')
-          .update({ auth_user_id: userId })
-          .eq('id', userForm.petugas_id)
-
-        if (updatePetugasError) {
-          console.error('Gagal menghubungkan ke petugas:', updatePetugasError)
-          alert('Akun berhasil dibuat, tapi gagal menghubungkan ke data petugas.')
-        }
+      if (error) {
+        const msg = error.context ? await error.context.text().catch(() => error.message) : error.message
+        throw new Error(msg || 'Gagal membuat akun')
       }
-
-      await new Promise((resolve) => setTimeout(resolve, 500))
+      if (data?.error) throw new Error(data.error)
 
       alert('Akun berhasil dibuat!')
       setUserForm({ nama: '', email: '', password: '', role: 'admin', phone: '', petugas_id: '' })
       setUserModalOpen(false)
       fetchData()
       fetchPetugasWithoutAccount()
-      setTimeout(() => window.location.reload(), 1200)
     } catch (err) {
       alert('Gagal membuat akun: ' + (err.message || err))
     } finally {

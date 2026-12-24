@@ -19,15 +19,20 @@ export async function downloadPDF(elementId, filename = 'laporan.pdf', orientati
   html2pdf().set(opt).from(element).save()
 }
 
-export function downloadExcel(rows, filename = 'laporan.xlsx') {
+export function downloadExcel(rows, filename = 'laporan.csv') {
   if (!rows || rows.length === 0) {
     alert('Tidak ada data untuk diunduh')
     return
   }
 
+  const safeFilename = filename.endsWith('.xlsx') ? filename.replace(/\.xlsx$/i, '.csv') : filename
   const headers = Object.keys(rows[0])
   const escapeCsv = (value) => {
-    const str = value == null ? '' : String(value)
+    let str = value == null ? '' : String(value)
+    // Prevent CSV formula injection in spreadsheet apps
+    if (/^[=+\-@\t\r]/.test(str)) {
+      str = "'" + str
+    }
     if (str.includes(',') || str.includes(';') || str.includes('"') || str.includes('\n')) {
       return '"' + str.replace(/"/g, '""') + '"'
     }
@@ -44,7 +49,7 @@ export function downloadExcel(rows, filename = 'laporan.xlsx') {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = filename
+  link.download = safeFilename
   document.body.appendChild(link)
   link.click()
   document.body.removeChild(link)

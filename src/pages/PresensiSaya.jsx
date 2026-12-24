@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import { useToast } from '../contexts/ToastContext'
+import { getLocalToday } from '../utils/date'
 
-const prayers = ['Subuh', 'Dzuhur', 'Ashar', 'Maghrib', 'Isya']
+const prayers = ['Subuh', 'Dzuhur', 'Ashar', 'Maghrib', 'Isya', 'Jumat']
 
 export default function PresensiSaya() {
   const { profile, session } = useAuth()
@@ -15,7 +16,7 @@ export default function PresensiSaya() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
-  const today = new Date().toISOString().split('T')[0]
+  const today = getLocalToday()
 
   useEffect(() => {
     if (session?.user?.id) {
@@ -211,7 +212,7 @@ export default function PresensiSaya() {
         if (error.code === '23505') {
           toast.addToast('Presensi untuk waktu sholat ini sudah tercatat.', 'warning')
         } else {
-          toast.addToast('Gagal presensi: ' + (error.message || err), 'error')
+          toast.addToast('Gagal presensi: ' + (error.message || 'Terjadi kesalahan'), 'error')
         }
         return
       }

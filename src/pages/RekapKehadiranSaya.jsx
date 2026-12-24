@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
+import { getMonthRange } from '../utils/date'
 
 const statusStyles = {
   hadir: 'bg-primary/10 text-primary border border-primary/20',
@@ -74,9 +75,7 @@ export default function RekapKehadiranSaya() {
 
     setPetugas(petugasResult)
 
-    const startDate = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-01`
-    const nextMonth = selectedMonth + 2
-    const endDate = `${selectedYear}-${String(nextMonth > 12 ? nextMonth - 12 : nextMonth).padStart(2, '0')}-01`
+    const { startDate, endDate } = getMonthRange(selectedYear, selectedMonth)
 
     const [presensiResult, biayaResult, jadwalBulananResult] = await Promise.all([
       supabase
@@ -232,7 +231,16 @@ export default function RekapKehadiranSaya() {
             <h2 className="font-headline-lg text-headline-lg text-on-surface mb-2">Rekap Kehadiran Saya</h2>
             <p className="font-body-md text-on-surface-variant">Pantau aktivitas dan honorarium Anda bulan ini.</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="no-print inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary hover:bg-primary-container transition-colors font-label-md text-label-md shadow-sm"
+              title="Cetak atau simpan slip transport sebagai PDF"
+            >
+              <span className="material-symbols-outlined text-lg">print</span>
+              Cetak Slip
+            </button>
             <div className="relative inline-block text-left">
               <select
                 className="block w-full pl-4 pr-10 py-2 text-base border-outline-variant focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-lg glass-card text-on-surface font-label-md cursor-pointer appearance-none"

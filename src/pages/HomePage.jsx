@@ -2,8 +2,9 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
+import { getLocalToday } from '../utils/date'
 
-const prayers = ['Subuh', 'Dzuhur', 'Ashar', 'Maghrib', 'Isya']
+const prayers = ['Subuh', 'Dzuhur', 'Ashar', 'Maghrib', 'Isya', 'Jumat']
 
 function formatCurrency(value) {
   return new Intl.NumberFormat('id-ID', {
@@ -68,10 +69,7 @@ export default function HomePage() {
   const showQuickActions = profile?.role !== 'takmir'
   const [currentPetugasId, setCurrentPetugasId] = useState(null)
 
-  const today = useMemo(() => {
-    const d = new Date()
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  }, [])
+  const today = useMemo(() => getLocalToday(), [])
 
   useEffect(() => {
     fetchData()
@@ -110,7 +108,7 @@ export default function HomePage() {
       supabase.from('jadwal_bulanan').select('*').eq('tanggal', today),
       supabase.from('jadwal').select('*'),
       supabase.from('presensi').select('*').eq('tanggal', today),
-      supabase.from('konfirmasi_izin').select('*').order('tanggal', { ascending: false }).limit(10),
+      supabase.from('konfirmasi_izin').select('id, petugas_id, status, tanggal').eq('status', 'pending'),
       supabase.from('biaya_transport').select('*'),
     ])
 
@@ -120,15 +118,6 @@ export default function HomePage() {
     if (presensiResult.error) console.error('Error fetching presensi:', presensiResult.error)
     if (izinResult.error) console.error('Error fetching izin:', izinResult.error)
     if (biayaResult.error) console.error('Error fetching biaya:', biayaResult.error)
-
-    console.log('fetchData results:', {
-      petugas: petugasResult.data?.length,
-      jadwal: jadwalResult.data?.length,
-      jadwalMaster: jadwalMasterResult.data?.length,
-      presensi: presensiResult.data?.length,
-      izin: izinResult.data?.length,
-      biaya: biayaResult.data?.length,
-    })
 
     setPetugasList(petugasResult.data || [])
     setJadwalBulanan(jadwalResult.data || [])

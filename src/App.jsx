@@ -1,20 +1,30 @@
-import React, { useState } from 'react'
-import { useLocation, useNavigate, Navigate } from 'react-router-dom'
+import React, { useState, useEffect, Suspense, lazy } from 'react'
+import { useLocation, useNavigate, Navigate, Link } from 'react-router-dom'
 import { useAuth } from './contexts/AuthContext'
-import AttendancePage from './pages/AttendancePage'
-import LaporanGaji from './pages/LaporanGaji'
-import LoginPage from './pages/LoginPage'
-import UserManagement from './pages/UserManagement'
-import RekapKehadiranSaya from './pages/RekapKehadiranSaya'
-import BiayaTransport from './pages/BiayaTransport'
-import JadwalPerBulan from './pages/JadwalPerBulan'
-import JadwalSaya from './pages/JadwalSaya'
-import KonfirmasiIzin from './pages/KonfirmasiIzin'
-import HomePage from './pages/HomePage'
-import CetakLaporanGaji from './pages/CetakLaporanGaji'
-import CetakDetailLaporanGaji from './pages/CetakDetailLaporanGaji'
-import MyProfile from './pages/MyProfile'
-import PresensiSaya from './pages/PresensiSaya'
+import { supabase } from './lib/supabase'
+
+const AttendancePage = lazy(() => import('./pages/AttendancePage'))
+const LaporanGaji = lazy(() => import('./pages/LaporanGaji'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const UserManagement = lazy(() => import('./pages/UserManagement'))
+const RekapKehadiranSaya = lazy(() => import('./pages/RekapKehadiranSaya'))
+const BiayaTransport = lazy(() => import('./pages/BiayaTransport'))
+const JadwalPerBulan = lazy(() => import('./pages/JadwalPerBulan'))
+const JadwalSaya = lazy(() => import('./pages/JadwalSaya'))
+const KonfirmasiIzin = lazy(() => import('./pages/KonfirmasiIzin'))
+const HomePage = lazy(() => import('./pages/HomePage'))
+const CetakLaporanGaji = lazy(() => import('./pages/CetakLaporanGaji'))
+const CetakDetailLaporanGaji = lazy(() => import('./pages/CetakDetailLaporanGaji'))
+const MyProfile = lazy(() => import('./pages/MyProfile'))
+const PresensiSaya = lazy(() => import('./pages/PresensiSaya'))
+
+function PageFallback() {
+  return (
+    <div className="max-w-container-max mx-auto px-margin-mobile md:px-gutter py-16 flex items-center justify-center min-h-[300px]">
+      <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+    </div>
+  )
+}
 
 const ROLE = {
   SUPER_ADMIN: 'super_admin',
@@ -76,22 +86,25 @@ const MENU_ITEMS = {
   'presensi-saya': { label: 'Presensi', icon: 'fact_check', path: '/presensi-saya' },
 }
 
-function TopAppBar({ currentPath, onLogout, profile }) {
+function TopAppBar({ currentPath, onLogout, profile, mosque }) {
   const role = profile?.role || ROLE.PETUGAS
   const groups = MENU_GROUPS[role] || []
-  const navItems = groups.flatMap((group) => group.items.map((key) => MENU_ITEMS[key]).filter(Boolean))
+  const logoSrc = mosque?.logo_url || '/icon.svg'
+  const appTitle = mosque?.nama_masjid && mosque.nama_masjid !== 'Masjid ...'
+    ? mosque.nama_masjid
+    : 'Sistem Manajemen Masjid'
 
   return (
-    <header className="bg-primary-container dark:bg-primary-container font-h2 text-h2 sticky top-0 full-width shadow-sm flex justify-between items-center px-margin-mobile py-4 w-full z-40">
+    <header className="no-print bg-primary-container dark:bg-primary-container font-h2 text-h2 sticky top-0 full-width shadow-sm flex justify-between items-center px-margin-mobile py-4 w-full z-40">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center overflow-hidden">
+        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center overflow-hidden shrink-0">
           <img
-            alt="Masjid Logo"
-            className="w-full h-full object-cover p-1"
-            src="https://lh3.googleusercontent.com/aida-public/AB6AXuBL29A0yNh4ryFwtFBorD1WELoxwGI3K5WEWJWH0h5X73d_n9KWYLKAqXO2znynuH8xEXrmLEHvL8Wb5Nlfo5bbf2HAt5_rbYhVLBIuxVVjlVZ-zw6U635m_T6S0p8y2LMD2baTs2AviZkn65QS5oIE486H5GF9C9PPGYVd-C_Vi7QpbPV90b3gslcPmTEAnmIFqAtuU85S6sxFnfXYkNrY6E79h9D2Aa_vjf9KTiYs-ihzlS5JGYgB-Uff8eTmxO-tQqE"
+            alt={appTitle}
+            className="w-full h-full object-cover"
+            src={logoSrc}
           />
         </div>
-        <span className="font-h2 text-h2 font-semibold">Sistem Manajemen Masjid</span>
+        <span className="font-h2 text-h2 font-semibold truncate max-w-[200px] sm:max-w-none">{appTitle}</span>
       </div>
       <div className="hidden md:flex gap-6 items-center">
         {groups.map((group) => (
@@ -100,9 +113,9 @@ function TopAppBar({ currentPath, onLogout, profile }) {
               const item = MENU_ITEMS[key]
               if (!item) return null
               return (
-                <a
+                <Link
                   key={item.label}
-                  href={item.path}
+                  to={item.path}
                   className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-colors duration-200 ${
                     currentPath === item.path
                       ? 'text-on-primary font-bold bg-primary-container/20'
@@ -113,7 +126,7 @@ function TopAppBar({ currentPath, onLogout, profile }) {
                     {item.icon}
                   </span>
                   <span className="font-label-md text-label-md">{item.label}</span>
-                </a>
+                </Link>
               )
             })}
             {group.key !== 'manajemen' && <div className="w-px h-6 bg-primary/20 mx-2" />}
@@ -194,7 +207,7 @@ function BottomNav({ currentPath, onLogout, profile, onMoreClick }) {
     .filter(Boolean)
 
   return (
-    <nav className="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-2 py-3 pb-safe bg-surface border-t border-outline-variant shadow-lg md:hidden">
+    <nav className="no-print fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-2 py-3 pb-safe bg-surface border-t border-outline-variant shadow-lg md:hidden">
       {utamaItems.map((item) => (
         <button
           key={item.label}
@@ -262,9 +275,30 @@ function IdleWarningModal({ remainingSeconds, onStay, onLogout }) {
 export default function App() {
   const location = useLocation()
   const currentPath = location.pathname
-  const { session, loading, signOut, showWarning, resetIdle, profile } = useAuth()
+  const { session, loading, signOut, showWarning, remainingMs, resetIdle, profile } = useAuth()
   const navigate = useNavigate()
   const [showMore, setShowMore] = useState(false)
+  const [mosque, setMosque] = useState(null)
+
+  useEffect(() => {
+    if (!session) return
+    let active = true
+    supabase
+      .from('profil_masjid')
+      .select('nama_masjid, logo_url')
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!active || !data) return
+        setMosque(data)
+        if (data.nama_masjid && data.nama_masjid !== 'Masjid ...') {
+          document.title = data.nama_masjid
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [session])
 
   if (loading) {
     return (
@@ -300,12 +334,49 @@ export default function App() {
     return allowedPaths.has(path.replace('/', '')) || allowedPaths.has(path)
   }
 
+  const KNOWN_PATHS = new Set([
+    '/',
+    '/login',
+    '/laporan',
+    '/cetak-laporan',
+    '/cetak-detail',
+    '/presensi',
+    '/profil',
+    '/rekap',
+    '/biaya-transport',
+    '/jadwal',
+    '/jadwal-saya',
+    '/konfirmasi-izin',
+    '/presensi-saya',
+  ])
+  const routeAccessMap = {
+    '/laporan': '/laporan',
+    '/cetak-laporan': '/laporan',
+    '/cetak-detail': '/laporan',
+    '/presensi': '/presensi',
+    '/profil': '/profil',
+    '/rekap': '/rekap',
+    '/biaya-transport': '/transport',
+    '/jadwal': '/jadwal',
+    '/jadwal-saya': '/jadwal-saya',
+    '/konfirmasi-izin': '/izin',
+    '/presensi-saya': '/presensi-saya',
+  }
+  const isUnknownRoute = !KNOWN_PATHS.has(currentPath)
+  const isForbiddenRoute =
+    session &&
+    KNOWN_PATHS.has(currentPath) &&
+    currentPath !== '/' &&
+    currentPath !== '/login' &&
+    routeAccessMap[currentPath] &&
+    !isAllowed(routeAccessMap[currentPath])
   const isCetakLaporan = currentPath === '/cetak-laporan' || currentPath === '/cetak-detail'
 
   return (
     <div className="bg-surface text-on-surface font-body-md antialiased min-h-screen flex flex-col pb-24 md:pb-0">
-      {session && !isCetakLaporan && <TopAppBar currentPath={currentPath} onLogout={handleLogout} profile={profile} />}
+      {session && !isCetakLaporan && <TopAppBar currentPath={currentPath} onLogout={handleLogout} profile={profile} mosque={mosque} />}
       <main className="flex-grow">
+        <Suspense fallback={<PageFallback />}>
         {currentPath === '/login' && <LoginPage />}
         {currentPath === '/laporan' && isAllowed('/laporan') && <LaporanGaji />}
         {currentPath === '/cetak-laporan' && isAllowed('/laporan') && <CetakLaporanGaji />}
@@ -319,6 +390,30 @@ export default function App() {
         {currentPath === '/konfirmasi-izin' && isAllowed('/izin') && <KonfirmasiIzin />}
         {currentPath === '/presensi-saya' && isAllowed('/presensi-saya') && <PresensiSaya />}
         {currentPath === '/' && <HomePage />}
+        {(isUnknownRoute || isForbiddenRoute) && (
+          <div className="max-w-container-max mx-auto px-margin-mobile md:px-gutter py-16 text-center">
+            <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-8 max-w-md mx-auto shadow-sm">
+              <span className="material-symbols-outlined text-5xl text-primary mb-3">
+                {isForbiddenRoute ? 'lock' : 'explore_off'}
+              </span>
+              <h1 className="font-h2 text-h2 text-on-surface mb-2">
+                {isForbiddenRoute ? 'Akses Ditolak' : 'Halaman Tidak Ditemukan'}
+              </h1>
+              <p className="font-body-sm text-body-sm text-on-surface-variant mb-6">
+                {isForbiddenRoute
+                  ? 'Akun Anda tidak memiliki izin untuk membuka halaman ini.'
+                  : 'Alamat halaman yang Anda buka tidak tersedia.'}
+              </p>
+              <button
+                onClick={() => navigate('/')}
+                className="bg-primary text-on-primary hover:bg-primary-container transition-colors px-6 py-2.5 rounded-lg font-label-md font-semibold"
+              >
+                Kembali ke Beranda
+              </button>
+            </div>
+          </div>
+        )}
+        </Suspense>
       </main>
       {session && !isCetakLaporan && (
         <>
@@ -328,7 +423,7 @@ export default function App() {
       )}
       {showWarning && !isCetakLaporan && (
         <IdleWarningModal
-          remainingSeconds={IDLE_TIMEOUT}
+          remainingSeconds={remainingMs}
           onStay={resetIdle}
           onLogout={handleLogout}
         />

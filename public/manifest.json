@@ -1,0 +1,20 @@
+{
+  "name": "Sistem Manajemen Masjid",
+  "short_name": "Masjid App",
+  "description": "Aplikasi presensi, jadwal, izin, dan laporan transport petugas masjid.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f9f9f9",
+  "theme_color": "#800020",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -8,6 +8,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
   const navigate = useNavigate()
   const { signIn } = useAuth()
 
@@ -15,10 +16,15 @@ export default function LoginPage() {
     e.preventDefault()
     setLoading(true)
     setError('')
+    setInfo('')
     try {
-      const { error } = await signIn(email, password)
+      const { error } = await signIn(email.trim(), password)
       if (error) {
-        setError(error.message || 'Login gagal')
+        if (error.message?.toLowerCase().includes('invalid login credentials')) {
+          setError('Email atau password salah. Silakan coba lagi.')
+        } else {
+          setError(error.message || 'Login gagal')
+        }
       }
     } catch (err) {
       setError('Terjadi kesalahan saat login')
@@ -31,9 +37,9 @@ export default function LoginPage() {
     <div className="geometric-bg min-h-screen flex items-center justify-center p-md md:p-lg text-on-background font-body-md">
       <main className="w-full max-w-[420px] bg-surface-container-lowest rounded-xl p-lg md:p-xl shadow-[0_4px_12px_rgba(0,0,0,0.05)] border border-[#E0E0E0] flex flex-col items-center">
         <img
-          alt="Masjid Pohuwato Logo"
-          className="w-[120px] h-auto mb-lg"
-          src="https://lh3.googleusercontent.com/aida-public/AB6AXuAe_gKcTyo0BrdRgEa3vtrI8nEMybFRgK5Ky8g0xZBgora-G9DRYqHUFkB0h_-YDII6_pkNdjLKkA4vF3n7u9BRWLrplxEpOKM5ypN6A0FcKQ0Q3lTgDEMyqhGn5KTNe-BeVzf_-ao8b9ipUxEM0dipgVjmiB0aBV3ZkdH8CHPWR3jtcjJ-ZldILIr0IzzW6QSPF2Pjt20pEGUdAm5mhZaxqnp2ulQ9qQT05gsN9OlFP2FEV6IeqFoSYBDRxmJiooDrV6U"
+          alt="Logo Masjid"
+          className="w-[104px] h-[104px] rounded-2xl shadow-sm mb-lg"
+          src="/icon.svg"
         />
         <h1 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-surface mb-xs text-center">
           Selamat Datang
@@ -46,10 +52,15 @@ export default function LoginPage() {
             {error}
           </div>
         )}
+        {info && (
+          <div className="w-full mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
+            {info}
+          </div>
+        )}
         <form className="w-full flex flex-col gap-md" onSubmit={handleSubmit}>
           <div className="flex flex-col gap-xs">
             <label className="font-label-md text-label-md text-on-surface" htmlFor="email">
-              Email / Username
+              Email
             </label>
             <div className="relative">
               <span className="material-symbols-outlined absolute left-sm top-1/2 -translate-y-1/2 text-outline">
@@ -59,9 +70,10 @@ export default function LoginPage() {
                 className="w-full pl-[40px] pr-sm py-sm rounded-DEFAULT border border-[#E0E0E0] bg-surface-container-lowest focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors duration-200"
                 id="email"
                 name="email"
-                placeholder="Masukkan email atau username"
+                placeholder="Masukkan email Anda"
                 required
-                type="text"
+                type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -96,9 +108,16 @@ export default function LoginPage() {
             </div>
           </div>
           <div className="flex justify-end">
-            <a className="font-label-md text-label-md text-primary hover:text-surface-tint underline decoration-primary/30 hover:decoration-primary transition-all" href="#">
+            <button
+              type="button"
+              onClick={() => {
+                setError('')
+                setInfo('Untuk reset password, silakan hubungi Admin / Super Admin masjid Anda.')
+              }}
+              className="font-label-md text-label-md text-primary hover:text-surface-tint underline decoration-primary/30 hover:decoration-primary transition-all"
+            >
               Lupa Password?
-            </a>
+            </button>
           </div>
           <button
             className="w-full bg-primary hover:bg-surface-tint text-on-primary font-title-md text-title-md py-sm rounded-lg transition-colors duration-200 mt-sm"
@@ -107,11 +126,9 @@ export default function LoginPage() {
           >
             {loading ? 'Memuat...' : 'Masuk'}
           </button>
-          <div className="flex justify-center mt-sm">
-            <a className="font-label-md text-label-md text-primary hover:text-surface-tint underline decoration-primary/30 hover:decoration-primary transition-all" href="#">
-              Daftar Akun Baru
-            </a>
-          </div>
+          <p className="text-center font-body-sm text-body-sm text-on-surface-variant mt-sm">
+            Belum punya akun? Hubungi Admin masjid untuk pembuatan akun petugas.
+          </p>
         </form>
       </main>
     </div>

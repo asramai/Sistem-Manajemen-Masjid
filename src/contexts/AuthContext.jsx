@@ -1,21 +1,37 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 
 const AuthContext = createContext(null)
 
-const IDLE_TIMEOUT = 5 * 60 * 1000
-const WARNING_BEFORE = 30 * 1000
+export const IDLE_TIMEOUT = 5 * 60 * 1000
+export const WARNING_BEFORE = 30 * 1000
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [idleTime, setIdleTime] = useState(0)
+  const [remainingMs, setRemainingMs] = useState(IDLE_TIMEOUT)
   const [showWarning, setShowWarning] = useState(false)
+  const lastActivityRef = useRef(Date.now())
+  const signingOutRef = useRef(false)
 
   const resetIdle = useCallback(() => {
-    setIdleTime(0)
+    lastActivityRef.current = Date.now()
+    setShowWarning((prev) => (prev ? false : prev))
+    setRemainingMs(IDLE_TIMEOUT)
+  }, [])
+
+  const signOut = useCallback(async () => {
+    if (signingOutRef.current) return { error: null }
+    signingOutRef.current = true
+    const { error } = await supabase.auth.signOut()
+    setProfile(null)
+    setSession(null)
     setShowWarning(false)
+    setRemainingMs(IDLE_TIMEOUT)
+    lastActivityRef.current = Date.now()
+    signingOutRef.current = false
+    return { error }
   }, [])
 
   useEffect(() => {
@@ -44,29 +60,40 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!session) return
 
+    lastActivityRef.current = Date.now()
     const events = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart']
-    const handleActivity = () => resetIdle()
-
-    events.forEach((event) => window.addEventListener(event, handleActivity))
-    
-    const interval = setInterval(() => {
-      setIdleTime((prev) => {
-        const newTime = prev + 1000
-        if (newTime >= IDLE_TIMEOUT - WARNING_BEFORE && newTime < IDLE_TIMEOUT) {
-          setShowWarning(true)
+    const handleActivity = () => {
+      lastActivityRef.current = Date.now()
+      setShowWarning((prev) => {
+        if (prev) {
+          setRemainingMs(IDLE_TIMEOUT)
+          return false
         }
-        if (newTime >= IDLE_TIMEOUT) {
-          signOut()
-        }
-        return newTime
+        return prev
       })
+    }
+
+    events.forEach((event) => window.addEventListener(event, handleActivity, { passive: true }))
+
+    const interval = setInterval(() => {
+      const elapsed = Date.now() - lastActivityRef.current
+      const remaining = Math.max(0, IDLE_TIMEOUT - elapsed)
+
+      if (remaining <= 0) {
+        signOut()
+      } else if (remaining <= WARNING_BEFORE) {
+        setRemainingMs(remaining)
+        setShowWarning(true)
+      } else {
+        setShowWarning((prev) => (prev ? false : prev))
+      }
     }, 1000)
 
     return () => {
       events.forEach((event) => window.removeEventListener(event, handleActivity))
       clearInterval(interval)
     }
-  }, [session, resetIdle])
+  }, [session, signOut])
 
   const fetchProfile = async (userId) => {
     const { data, error } = await supabase
@@ -78,7 +105,6 @@ export function AuthProvider({ children }) {
     if (error) {
       console.error('Error fetching profile:', error)
     } else {
-      console.log('Fetched profile:', data)
       setProfile(data)
     }
     setLoading(false)
@@ -96,25 +122,20 @@ export function AuthProvider({ children }) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
+      options: {
+        data: {
+          nama: nama || email,
+        },
+      },
     })
-    if (!error && data.user) {
-      await supabase.from('profiles').insert({
-        id: data.user.id,
-        nama: nama || email,
-        role: 'petugas',
-      })
-    }
     return { data, error }
   }
 
-  const signOut = async () => {
-    const { error } = await supabase.auth.signOut()
-    setProfile(null)
-    setSession(null)
-    setShowWarning(false)
-    setIdleTime(0)
-    return { error }
-  }
+  const refreshProfile = useCallback(async () => {
+    if (session?.user?.id) {
+      await fetchProfile(session.user.id)
+    }
+  }, [session])
 
   const value = {
     session,
@@ -123,7 +144,8 @@ export function AuthProvider({ children }) {
     signIn,
     signUp,
     signOut,
-    idleTime,
+    refreshProfile,
+    remainingMs,
     showWarning,
     resetIdle,
   }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
+import { getLocalToday, getMonthRange } from '../utils/date'
 
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 
@@ -26,7 +27,7 @@ export default function KonfirmasiIzin() {
   const [showForm, setShowForm] = useState(false)
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({
-    tanggal: new Date().toISOString().split('T')[0],
+    tanggal: getLocalToday(),
     nama_sholat: 'Subuh',
     alasan: '',
     bukti_url: '',
@@ -91,16 +92,12 @@ export default function KonfirmasiIzin() {
     if (activeTab === 'pengajuan' && !isAdmin && petugasId) {
       query = query.eq('petugas_id', petugasId).neq('status', 'approved')
     } else if (activeTab === 'riwayat' && !isAdmin && petugasId) {
-      const startDate = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-01`
-      const nextMonth = selectedMonth + 2
-      const endDate = `${selectedYear}-${String(nextMonth > 12 ? nextMonth - 12 : nextMonth).padStart(2, '0')}-01`
+      const { startDate, endDate } = getMonthRange(selectedYear, selectedMonth)
       query = query.eq('petugas_id', petugasId).eq('status', 'approved').gte('tanggal', startDate).lt('tanggal', endDate)
     } else if (activeTab === 'validasi' && isAdmin) {
       query = query.eq('status', 'pending')
     } else if (activeTab === 'riwayat' && isAdmin) {
-      const startDate = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-01`
-      const nextMonth = selectedMonth + 2
-      const endDate = `${selectedYear}-${String(nextMonth > 12 ? nextMonth - 12 : nextMonth).padStart(2, '0')}-01`
+      const { startDate, endDate } = getMonthRange(selectedYear, selectedMonth)
       query = query.eq('status', 'approved').gte('tanggal', startDate).lt('tanggal', endDate)
     }
 
@@ -109,14 +106,11 @@ export default function KonfirmasiIzin() {
 
     if (isAdmin && izinResult.length > 0) {
       const petugasIds = [...new Set(izinResult.map((item) => item.petugas_id).filter(Boolean))]
-      console.log('Petugas IDs from izin:', petugasIds)
       if (petugasIds.length > 0) {
         const { data: petugasData } = await supabase
           .from('petugas')
           .select('id, nama, role')
           .in('id', petugasIds)
-
-        console.log('Petugas data fetched:', petugasData)
 
         const map = {}
         ;(petugasData || []).forEach((p) => {
@@ -180,7 +174,7 @@ export default function KonfirmasiIzin() {
       alert('Konfirmasi izin berhasil dikirim!')
       setShowForm(false)
       setForm({
-        tanggal: new Date().toISOString().split('T')[0],
+        tanggal: getLocalToday(),
         nama_sholat: 'Subuh',
         alasan: '',
         bukti_url: '',

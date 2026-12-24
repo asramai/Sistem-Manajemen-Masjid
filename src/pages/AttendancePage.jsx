@@ -204,16 +204,6 @@ export default function AttendancePage() {
 
         if (!ganti) {
           await supabase.from('presensi').delete().eq('id', record.id)
-          await supabase.from('presensi_audit').insert({
-            presensi_id: record.id,
-            petugas_id: record.petugas_id,
-            jadwal_id: record.jadwal_id,
-            tanggal: record.tanggal,
-            status_lama: record.status,
-            status_baru: 'ditolak',
-            peran: record.peran,
-            aksi: 'tolak',
-          })
           toast.addToast('Presensi petugas ditolak.', 'warning')
           fetchPendingPresensi()
           setSaving(false)
@@ -232,17 +222,6 @@ export default function AttendancePage() {
         toast.addToast('Gagal menyetujui presensi: ' + error.message, 'error')
         return
       }
-
-      await supabase.from('presensi_audit').insert({
-        presensi_id: record.id,
-        petugas_id: record.petugas_id,
-        jadwal_id: record.jadwal_id,
-        tanggal: record.tanggal,
-        status_lama: record.status,
-        status_baru: 'hadir',
-        peran: record.peran,
-        aksi: 'setujui',
-      })
 
       toast.addToast(`Presensi ${record.nama} berhasil disetujui!`, 'success')
       fetchSavedPresensi()
@@ -268,17 +247,6 @@ export default function AttendancePage() {
         toast.addToast('Gagal menolak presensi: ' + error.message, 'error')
         return
       }
-
-      await supabase.from('presensi_audit').insert({
-        presensi_id: record.id,
-        petugas_id: record.petugas_id,
-        jadwal_id: record.jadwal_id,
-        tanggal: record.tanggal,
-        status_lama: record.status,
-        status_baru: 'dihapus',
-        peran: record.peran,
-        aksi: 'tolak',
-      })
 
       toast.addToast(`Presensi ${record.nama} berhasil ditolak dan dihapus.`, 'warning')
       fetchPendingPresensi()
@@ -427,19 +395,6 @@ export default function AttendancePage() {
       } else {
         toast.addToast(`Presensi ${selectedPrayer} berhasil disimpan!`, 'success')
         fetchSavedPresensi()
-
-        for (const record of records) {
-          await supabase.from('presensi_audit').insert({
-            presensi_id: record.petugas_id,
-            petugas_id: record.petugas_id,
-            jadwal_id: record.jadwal_id,
-            tanggal: record.tanggal,
-            status_lama: null,
-            status_baru: 'hadir',
-            peran: record.peran,
-            aksi: 'admin_simpan',
-          })
-        }
       }
     } catch (err) {
       toast.addToast('Terjadi kesalahan saat menyimpan', 'error')

@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
+import { getMonthRange, parseLocalDate, getYearOptions } from '../utils/date'
 
 const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+const yearOptions = getYearOptions()
 
 export default function JadwalSaya() {
   const { profile, session } = useAuth()
@@ -22,9 +24,7 @@ export default function JadwalSaya() {
     if (!session?.user?.id) return
     setLoading(true)
 
-    const startDate = `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-01`
-    const nextMonth = selectedMonth + 2
-    const endDate = `${selectedYear}-${String(nextMonth > 12 ? nextMonth - 12 : nextMonth).padStart(2, '0')}-01`
+    const { startDate, endDate } = getMonthRange(selectedYear, selectedMonth)
 
     const { data: petugasData } = await supabase
       .from('petugas')
@@ -113,7 +113,7 @@ export default function JadwalSaya() {
             value={selectedYear}
             onChange={(e) => setSelectedYear(Number(e.target.value))}
           >
-            {[2024, 2025, 2026, 2027].map((year) => (
+            {yearOptions.map((year) => (
               <option key={year} value={year}>{year}</option>
             ))}
           </select>
@@ -130,7 +130,7 @@ export default function JadwalSaya() {
         ) : (
           <div className="divide-y divide-outline-variant">
             {jadwalList.map((jadwal) => {
-              const date = new Date(jadwal.tanggal)
+              const date = parseLocalDate(jadwal.tanggal)
               const day = date.getDate()
               const month = date.toLocaleString('id-ID', { month: 'short' })
               const dayName = date.toLocaleString('id-ID', { weekday: 'long' })

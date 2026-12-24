@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
+import { getMonthRange } from '../utils/date'
+import { fetchPayrollRoster } from '../utils/payroll'
 
 const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 
@@ -39,121 +41,18 @@ export default function CetakLaporanGaji() {
 
   const fetchData = async () => {
     setLoading(true)
-    const [{ data: profilData }, { data: petugasData }, { data: biayaData }, { data: jadwalBulananData }] = await Promise.all([
-      supabase.from('profil_masjid').select('*').limit(1).maybeSingle(),
-      supabase.from('petugas').select('*').eq('is_active', true).order('nama'),
-      supabase.from('biaya_transport').select('*'),
-      supabase
-        .from('jadwal_bulanan')
-        .select('*')
-        .gte('tanggal', `${tahun}-${String(bulan + 1).padStart(2, '0')}-01`)
-        .lt('tanggal', `${tahun}-${String(bulan + 2 > 12 ? bulan + 2 - 12 : bulan + 2).padStart(2, '0')}-01`),
-    ])
+    const { startDate, endDate } = getMonthRange(tahun, bulan)
+    const { error, roster: rosterData, profil: profilData } = await fetchPayrollRoster(supabase, {
+      startDate,
+      endDate,
+      includeProfil: true,
+    })
+
+    if (error) {
+      console.error('Error fetching cetak laporan:', error)
+    }
 
     setProfil(profilData)
-
-    const map = {}
-    ;(biayaData || []).forEach((b) => {
-      if (!map[b.nama_sholat]) {
-        map[b.nama_sholat] = {}
-      }
-      map[b.nama_sholat][b.peran] = b.nominal
-    })
-
-    const jadwalBulananMap = {}
-    ;(jadwalBulananData || []).forEach((j) => {
-      if (!jadwalBulananMap[j.tanggal]) {
-        jadwalBulananMap[j.tanggal] = {}
-      }
-      jadwalBulananMap[j.tanggal][j.nama_sholat] = j
-    })
-
-    const rosterData = await Promise.all(
-      (petugasData || []).map(async (p) => {
-        const { data: presensiData } = await supabase
-          .from('presensi')
-          .select('status, jadwal_id, tanggal, peran')
-          .eq('petugas_id', p.id)
-          .gte('tanggal', `${tahun}-${String(bulan + 1).padStart(2, '0')}-01`)
-          .lt('tanggal', `${tahun}-${String(bulan + 2 > 12 ? bulan + 2 - 12 : bulan + 2).padStart(2, '0')}-01`)
-
-        let hadirMuadzin = 0
-        let hadirImam = 0
-        let hadirTanpaPenugasan = 0
-        let transport = 0
-        let transportMuadzin = 0
-        let transportImam = 0
-
-        if (presensiData) {
-          const jadwalIds = [...new Set(presensiData.filter((pr) => pr.status === 'hadir').map((r) => r.jadwal_id))]
-          const { data: jadwalData } = await supabase
-            .from('jadwal')
-            .select('id, nama_sholat')
-            .in('id', jadwalIds)
-
-          const jadwalMap = {}
-          ;(jadwalData || []).forEach((j) => {
-            jadwalMap[j.id] = j.nama_sholat
-          })
-
-          presensiData.forEach((pr) => {
-            if (pr.status === 'hadir') {
-              const namaSholat = jadwalMap[pr.jadwal_id]
-
-              if (namaSholat) {
-                const jadwalBulanan = jadwalBulananMap[pr.tanggal]?.[namaSholat]
-                let peran = pr.peran || null
-
-                if (!peran && jadwalBulanan) {
-                  if (jadwalBulanan.muadzin_utama_id === p.id || jadwalBulanan.muadzin_cadangan_id === p.id) {
-                    peran = 'muadzin'
-                  } else if (jadwalBulanan.imam_utama_id === p.id || jadwalBulanan.imam_cadangan_id === p.id) {
-                    peran = 'imam'
-                  }
-                }
-
-                if (!peran) {
-                  peran = p.role === 'imam' ? 'imam' : p.role === 'muadzin' ? 'muadzin' : null
-                  if (peran) {
-                    hadirTanpaPenugasan++
-                  }
-                }
-
-                if (peran) {
-                  const nominal = map[namaSholat]?.[peran] || 0
-                  transport += nominal
-
-                  if (peran === 'imam') {
-                    hadirImam++
-                    transportImam += nominal
-                  }
-                  if (peran === 'muadzin') {
-                    hadirMuadzin++
-                    transportMuadzin += nominal
-                  }
-                }
-              }
-            }
-          })
-        }
-
-        const gaji = p.tipe_honor === 'per_hadir' ? (hadirImam + hadirMuadzin) * (p.honor_per_hadir || 0) : p.honor_bulanan || 0
-
-        return {
-          nama: p.nama,
-          role: p.role,
-          hadir_muadzin: hadirMuadzin,
-          hadir_imam: hadirImam,
-          hadir_tanpa_penugasan: hadirTanpaPenugasan,
-          transportMuadzin,
-          transportImam,
-          transport,
-          gaji,
-          total: transport + gaji,
-        }
-      })
-    )
-
     setRoster(rosterData)
     setLoading(false)
   }
