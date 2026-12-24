@@ -507,6 +507,14 @@ export default function UserManagement() {
   const [petugasRoleFilter, setPetugasRoleFilter] = useState('semua')
   const [userSearch, setUserSearch] = useState('')
   const [userRoleFilter, setUserRoleFilter] = useState('semua')
+  const [editingUser, setEditingUser] = useState(null)
+  const [editUserForm, setEditUserForm] = useState({ nama: '', phone: '' })
+  const [savingEditUser, setSavingEditUser] = useState(false)
+  const [resettingUser, setResettingUser] = useState(null)
+  const [newUserPassword, setNewUserPassword] = useState('')
+  const [showResetPassword, setShowResetPassword] = useState(false)
+  const [savingResetPassword, setSavingResetPassword] = useState(false)
+  const [deletingUser, setDeletingUser] = useState(null)
 
   const filteredPetugas = useMemo(() => {
     const q = petugasSearch.trim().toLowerCase()
@@ -604,16 +612,139 @@ export default function UserManagement() {
     setLoading(false)
   }
 
-  const handleRoleChange = async (id, newRole) => {
-    const { error } = await supabase
-      .from('profiles')
-      .update({ role: newRole })
-      .eq('id', id)
-
+  const invokeManageUser = async (payload) => {
+    const { data, error } = await supabase.functions.invoke('manage-user', { body: payload })
     if (error) {
-      addToast('Gagal mengubah peran: ' + error.message, 'error')
-    } else {
+      let msg = error.message
+      if (error.context) {
+        const text = await error.context.text().catch(() => '')
+        try {
+          msg = JSON.parse(text)?.error || text || msg
+        } catch {
+          msg = text || msg
+        }
+      }
+      throw new Error(msg || 'Gagal memproses permintaan')
+    }
+    if (data?.error) throw new Error(data.error)
+    return data
+  }
+
+  const handleRoleChange = async (id, newRole) => {
+    if (id === profile?.id && newRole !== 'super_admin') {
+      addToast('Tidak dapat menurunkan peran akun sendiri.', 'warning')
+      return
+    }
+    try {
+      await invokeManageUser({ action: 'update_role', user_id: id, role: newRole })
       setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role: newRole } : u)))
+      addToast(`Peran pengguna diubah menjadi ${roleLabel[newRole] || newRole}.`, 'success')
+    } catch (err) {
+      // Fallback ke update langsung via RLS jika Edge Function belum di-deploy
+      const { error } = await supabase.from('profiles').update({ role: newRole }).eq('id', id)
+      if (error) {
+        addToast('Gagal mengubah peran: ' + (err.message || error.message), 'error')
+      } else {
+        setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role: newRole } : u)))
+        addToast(`Peran pengguna diubah menjadi ${roleLabel[newRole] || newRole}.`, 'success')
+      }
+    }
+  }
+
+  const openEditUser = (user) => {
+    setEditingUser(user)
+    setEditUserForm({ nama: user.nama || '', phone: user.phone || '' })
+  }
+
+  const handleSaveEditUser = async (e) => {
+    e.preventDefault()
+    if (!editingUser) return
+    const nama = editUserForm.nama.trim()
+    if (!nama) {
+      addToast('Nama wajib diisi.', 'warning')
+      return
+    }
+    setSavingEditUser(true)
+    try {
+      await invokeManageUser({
+        action: 'update_profile',
+        user_id: editingUser.id,
+        nama,
+        phone: editUserForm.phone.trim() || null,
+      })
+      setUsers((prev) =>
+        prev.map((u) => (u.id === editingUser.id ? { ...u, nama, phone: editUserForm.phone.trim() || null } : u))
+      )
+      addToast('Data pengguna berhasil diperbarui!', 'success')
+      setEditingUser(null)
+    } catch (err) {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ nama, phone: editUserForm.phone.trim() || null })
+        .eq('id', editingUser.id)
+      if (error) {
+        addToast('Gagal memperbarui pengguna: ' + (err.message || error.message), 'error')
+      } else {
+        setUsers((prev) =>
+          prev.map((u) => (u.id === editingUser.id ? { ...u, nama, phone: editUserForm.phone.trim() || null } : u))
+        )
+        addToast('Data pengguna berhasil diperbarui!', 'success')
+        setEditingUser(null)
+      }
+    } finally {
+      setSavingEditUser(false)
+    }
+  }
+
+  const openResetPassword = (user) => {
+    setResettingUser(user)
+    setNewUserPassword('')
+    setShowResetPassword(false)
+  }
+
+  const generateStrongPassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789@#!'
+    let pw = ''
+    for (let i = 0; i < 10; i++) {
+      pw += chars[Math.floor(Math.random() * chars.length)]
+    }
+    setNewUserPassword(pw)
+    setShowResetPassword(true)
+  }
+
+  const handleSaveResetPassword = async (e) => {
+    e.preventDefault()
+    if (!resettingUser) return
+    if (newUserPassword.length < 8) {
+      addToast('Password baru minimal 8 karakter.', 'warning')
+      return
+    }
+    setSavingResetPassword(true)
+    try {
+      await invokeManageUser({
+        action: 'reset_password',
+        user_id: resettingUser.id,
+        password: newUserPassword,
+      })
+      addToast(`Password untuk ${resettingUser.nama} berhasil direset!`, 'success')
+      setResettingUser(null)
+      setNewUserPassword('')
+    } catch (err) {
+      addToast('Gagal reset password: ' + (err.message || err), 'error')
+    } finally {
+      setSavingResetPassword(false)
+    }
+  }
+
+  const handleDeleteUser = async () => {
+    if (!deletingUser) return
+    try {
+      await invokeManageUser({ action: 'delete_user', user_id: deletingUser.id })
+      setUsers((prev) => prev.filter((u) => u.id !== deletingUser.id))
+      fetchPetugasWithoutAccount()
+      addToast(`Akun ${deletingUser.nama} berhasil dihapus.`, 'success')
+    } catch (err) {
+      addToast('Gagal menghapus akun: ' + (err.message || err), 'error')
     }
   }
 
@@ -1044,15 +1175,45 @@ export default function UserManagement() {
                         </div>
                       </div>
                     </div>
-                    <select
-                      className="border border-outline-variant rounded-xl py-1.5 px-3 text-xs font-semibold bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none shrink-0"
-                      value={user.role}
-                      onChange={(e) => handleRoleChange(user.id, e.target.value)}
-                    >
-                      {roles.map((role) => (
-                        <option key={role} value={role}>{roleLabel[role]}</option>
-                      ))}
-                    </select>
+                    <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                      <select
+                        className="border border-outline-variant rounded-xl py-1.5 px-2.5 text-xs font-semibold bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none disabled:opacity-60"
+                        value={user.role}
+                        disabled={user.id === profile?.id}
+                        title={user.id === profile?.id ? 'Tidak dapat mengubah peran akun sendiri' : 'Ubah peran'}
+                        onChange={(e) => handleRoleChange(user.id, e.target.value)}
+                      >
+                        {roles.map((role) => (
+                          <option key={role} value={role}>{roleLabel[role]}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => openEditUser(user)}
+                        className="p-2 text-on-surface-variant hover:bg-surface-container-high hover:text-primary rounded-xl transition-colors"
+                        title="Edit nama & no HP"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openResetPassword(user)}
+                        className="p-2 text-on-surface-variant hover:bg-amber-100 hover:text-amber-800 rounded-xl transition-colors"
+                        title="Reset password"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">lock_reset</span>
+                      </button>
+                      {user.id !== profile?.id && (
+                        <button
+                          type="button"
+                          onClick={() => setDeletingUser(user)}
+                          className="p-2 text-on-surface-variant hover:bg-error-container hover:text-error rounded-xl transition-colors"
+                          title="Hapus akun"
+                        >
+                          <span className="material-symbols-outlined text-[18px]">delete</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1080,6 +1241,131 @@ export default function UserManagement() {
         title="Hapus Petugas?"
         subtitle={`Yakin ingin menghapus ${deletingPetugas?.nama}? Data ini tidak dapat dikembalikan.`}
       />
+
+      <DeleteConfirmModal
+        isOpen={!!deletingUser}
+        onClose={() => setDeletingUser(null)}
+        onConfirm={handleDeleteUser}
+        title="Hapus Akun Pengguna?"
+        subtitle={`Yakin ingin menghapus akun ${deletingUser?.nama}? Pengguna tidak akan bisa login lagi dan tautan ke data petugas akan dilepas.`}
+      />
+
+      {/* Edit User Modal */}
+      {editingUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setEditingUser(null)}></div>
+          <div className="relative bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/60 w-full max-w-md">
+            <div className="p-5 border-b border-outline-variant/60 flex justify-between items-center">
+              <h3 className="font-semibold text-base text-on-surface">Edit Pengguna</h3>
+              <button type="button" onClick={() => setEditingUser(null)} className="p-1.5 text-on-surface-variant hover:bg-surface-container-high rounded-lg">
+                <span className="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+            <form onSubmit={handleSaveEditUser} className="p-5 space-y-4">
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1.5">Nama Lengkap</label>
+                <input
+                  type="text"
+                  required
+                  value={editUserForm.nama}
+                  onChange={(e) => setEditUserForm((prev) => ({ ...prev, nama: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-on-surface block mb-1.5">No HP / WA</label>
+                <input
+                  type="text"
+                  value={editUserForm.phone}
+                  onChange={(e) => setEditUserForm((prev) => ({ ...prev, phone: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditingUser(null)} className="px-4 py-2 rounded-xl border border-outline-variant text-sm text-on-surface-variant hover:bg-surface-container-high">
+                  Batal
+                </button>
+                <button type="submit" disabled={savingEditUser} className="px-5 py-2 rounded-xl bg-primary-container text-on-primary text-sm font-semibold hover:bg-primary disabled:opacity-50">
+                  {savingEditUser ? 'Menyimpan...' : 'Simpan'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reset Password Modal */}
+      {resettingUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setResettingUser(null)}></div>
+          <div className="relative bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/60 w-full max-w-md">
+            <div className="p-5 border-b border-outline-variant/60 flex justify-between items-center">
+              <div>
+                <h3 className="font-semibold text-base text-on-surface">Reset Password</h3>
+                <p className="text-xs text-on-surface-variant mt-0.5">{resettingUser.nama}</p>
+              </div>
+              <button type="button" onClick={() => setResettingUser(null)} className="p-1.5 text-on-surface-variant hover:bg-surface-container-high rounded-lg">
+                <span className="material-symbols-outlined text-[20px]">close</span>
+              </button>
+            </div>
+            <form onSubmit={handleSaveResetPassword} className="p-5 space-y-4">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-on-surface">Password Baru (min. 8 karakter)</label>
+                  <button
+                    type="button"
+                    onClick={generateStrongPassword}
+                    className="text-xs font-semibold text-primary hover:underline"
+                  >
+                    Acak Otomatis
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showResetPassword ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    value={newUserPassword}
+                    onChange={(e) => setNewUserPassword(e.target.value)}
+                    placeholder="Masukkan password baru"
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowResetPassword((prev) => !prev)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">
+                      {showResetPassword ? 'visibility_off' : 'visibility'}
+                    </span>
+                  </button>
+                </div>
+                {newUserPassword && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(newUserPassword)
+                      addToast('Password disalin ke clipboard.', 'info')
+                    }}
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">content_copy</span>
+                    Salin Password
+                  </button>
+                )}
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setResettingUser(null)} className="px-4 py-2 rounded-xl border border-outline-variant text-sm text-on-surface-variant hover:bg-surface-container-high">
+                  Batal
+                </button>
+                <button type="submit" disabled={savingResetPassword} className="px-5 py-2 rounded-xl bg-amber-600 text-white text-sm font-semibold hover:bg-amber-700 disabled:opacity-50">
+                  {savingResetPassword ? 'Mereset...' : 'Reset Password'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {userModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
