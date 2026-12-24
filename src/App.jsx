@@ -73,12 +73,26 @@ const MENU_GROUPS = {
   ],
 }
 
+const GROUP_LABELS = {
+  utama: 'Utama',
+  keuangan: 'Keuangan',
+  manajemen: 'Manajemen',
+}
+
+const ROLE_LABELS = {
+  [ROLE.SUPER_ADMIN]: 'Super Admin',
+  [ROLE.ADMIN]: 'Admin',
+  [ROLE.PETUGAS]: 'Petugas',
+  [ROLE.TAKMIR]: 'Takmir',
+}
+
 const MENU_ITEMS = {
   beranda: { label: 'Beranda', icon: 'home', path: '/' },
   'jadwal-saya': { label: 'Jadwal Saya', icon: 'calendar_today', path: '/jadwal-saya' },
   izin: { label: 'Izin', icon: 'event_busy', path: '/konfirmasi-izin' },
   rekap: { label: 'Rekap', icon: 'history', path: '/rekap' },
-  profil: { label: 'Profil', icon: 'person', path: '/profil' },
+  profil: { label: 'Manajemen', icon: 'manage_accounts', path: '/profil' },
+  akun: { label: 'Profil Akun', icon: 'account_circle', path: '/akun' },
   presensi: { label: 'Presensi', icon: 'fact_check', path: '/presensi' },
   laporan: { label: 'Laporan', icon: 'description', path: '/laporan' },
   transport: { label: 'Transport', icon: 'commute', path: '/biaya-transport' },
@@ -86,7 +100,44 @@ const MENU_ITEMS = {
   'presensi-saya': { label: 'Presensi', icon: 'fact_check', path: '/presensi-saya' },
 }
 
-function TopAppBar({ currentPath, onLogout, profile, mosque }) {
+function getUserInitials(name) {
+  return (name || 'U')
+    .split(' ')
+    .filter(Boolean)
+    .map((n) => n[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2)
+}
+
+function getMenuItemLabel(key, role) {
+  if (key === 'profil' && role !== ROLE.SUPER_ADMIN) return 'Profil Saya'
+  return MENU_ITEMS[key]?.label || key
+}
+
+function getMenuItemIcon(key, role) {
+  if (key === 'profil' && role !== ROLE.SUPER_ADMIN) return 'person'
+  return MENU_ITEMS[key]?.icon || 'circle'
+}
+
+function UserAvatar({ profile, size = 'w-10 h-10', textSize = 'text-sm' }) {
+  if (profile?.avatar_url) {
+    return (
+      <img
+        src={profile.avatar_url}
+        alt={profile?.nama || 'Avatar'}
+        className={`${size} rounded-full object-cover border border-white/30 shrink-0`}
+      />
+    )
+  }
+  return (
+    <div className={`${size} rounded-full bg-secondary-container text-on-secondary-container font-bold ${textSize} flex items-center justify-center shrink-0`}>
+      {getUserInitials(profile?.nama)}
+    </div>
+  )
+}
+
+function Sidebar({ currentPath, onLogout, profile, mosque }) {
   const role = profile?.role || ROLE.PETUGAS
   const groups = MENU_GROUPS[role] || []
   const logoSrc = mosque?.logo_url || '/icon.svg'
@@ -95,52 +146,108 @@ function TopAppBar({ currentPath, onLogout, profile, mosque }) {
     : 'Sistem Manajemen Masjid'
 
   return (
-    <header className="no-print bg-primary-container dark:bg-primary-container font-h2 text-h2 sticky top-0 full-width shadow-sm flex justify-between items-center px-margin-mobile py-4 w-full z-40">
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center overflow-hidden shrink-0">
-          <img
-            alt={appTitle}
-            className="w-full h-full object-cover"
-            src={logoSrc}
-          />
+    <aside className="no-print hidden md:flex md:flex-col md:w-64 lg:w-72 shrink-0 bg-surface-container-lowest border-r border-outline-variant/60 sticky top-0 h-screen z-40">
+      {/* Brand Header */}
+      <div className="bg-primary-container text-on-primary px-5 py-5 flex items-center gap-3 shadow-sm">
+        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
+          <img alt={appTitle} className="w-full h-full object-cover" src={logoSrc} />
         </div>
-        <span className="font-h2 text-h2 font-semibold truncate max-w-[200px] sm:max-w-none">{appTitle}</span>
+        <div className="min-w-0">
+          <p className="font-h3 text-[15px] leading-tight font-semibold truncate">{appTitle}</p>
+          <p className="text-[11px] text-white/75 truncate">Panel {ROLE_LABELS[role] || role}</p>
+        </div>
       </div>
-      <div className="hidden md:flex gap-6 items-center">
+
+      {/* Navigation Groups */}
+      <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-5">
         {groups.map((group) => (
-          <div key={group.key} className="flex items-center gap-2">
-            {group.items.map((key) => {
-              const item = MENU_ITEMS[key]
-              if (!item) return null
-              return (
-                <Link
-                  key={item.label}
-                  to={item.path}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-colors duration-200 ${
-                    currentPath === item.path
-                      ? 'text-on-primary font-bold bg-primary-container/20'
-                      : 'text-on-primary/80 hover:bg-primary-container/20'
-                  }`}
-                >
-                  <span className="material-symbols-outlined" style={{ fontVariationSettings: currentPath === item.path ? "'FILL' 1" : '' }}>
-                    {item.icon}
-                  </span>
-                  <span className="font-label-md text-label-md">{item.label}</span>
-                </Link>
-              )
-            })}
-            {group.key !== 'manajemen' && <div className="w-px h-6 bg-primary/20 mx-2" />}
+          <div key={group.key}>
+            <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant/70">
+              {GROUP_LABELS[group.key] || group.key}
+            </p>
+            <div className="space-y-1">
+              {group.items.map((key) => {
+                const item = MENU_ITEMS[key]
+                if (!item) return null
+                // Non-super_admin sees /profil as their profile; keep it inside bottom card only if duplicate
+                if (key === 'profil' && role !== ROLE.SUPER_ADMIN) return null
+                const isActive = currentPath === item.path
+                return (
+                  <Link
+                    key={key}
+                    to={item.path}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-150 ${
+                      isActive
+                        ? 'bg-primary-container text-on-primary font-semibold shadow-sm'
+                        : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface font-medium'
+                    }`}
+                  >
+                    <span
+                      className="material-symbols-outlined text-[20px]"
+                      style={{ fontVariationSettings: isActive ? "'FILL' 1" : "'FILL' 0" }}
+                    >
+                      {getMenuItemIcon(key, role)}
+                    </span>
+                    <span className="truncate">{getMenuItemLabel(key, role)}</span>
+                  </Link>
+                )
+              })}
+            </div>
           </div>
         ))}
+      </nav>
+
+      {/* Bottom Profile Account Card & Logout */}
+      <div className="p-3 border-t border-outline-variant/60 bg-surface-bright space-y-2">
+        <Link
+          to="/akun"
+          className={`flex items-center gap-3 p-2.5 rounded-xl transition-colors ${
+            currentPath === '/akun' || (currentPath === '/profil' && role !== ROLE.SUPER_ADMIN)
+              ? 'bg-secondary-container/40 ring-1 ring-primary/20'
+              : 'hover:bg-surface-container-high'
+          }`}
+          title="Kelola profil akun, foto & password"
+        >
+          <UserAvatar profile={profile} size="w-10 h-10" textSize="text-sm" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-on-surface truncate">{profile?.nama || 'Pengguna'}</p>
+            <p className="text-xs text-on-surface-variant truncate">{ROLE_LABELS[role] || role} • Atur Akun</p>
+          </div>
+          <span className="material-symbols-outlined text-[18px] text-on-surface-variant">chevron_right</span>
+        </Link>
         <button
           onClick={onLogout}
-          className="flex items-center gap-2 px-3 py-2 rounded-lg text-on-primary/80 hover:bg-primary-container/20 transition-colors duration-200"
-          title="Logout"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-medium text-error hover:bg-error/10 transition-colors"
         >
-          <span className="material-symbols-outlined">logout</span>
-          <span className="font-label-md text-label-md">Logout</span>
+          <span className="material-symbols-outlined text-[18px]">logout</span>
+          <span>Keluar</span>
         </button>
       </div>
+    </aside>
+  )
+}
+
+function MobileTopBar({ profile, mosque }) {
+  const logoSrc = mosque?.logo_url || '/icon.svg'
+  const appTitle = mosque?.nama_masjid && mosque.nama_masjid !== 'Masjid ...'
+    ? mosque.nama_masjid
+    : 'Sistem Manajemen Masjid'
+
+  return (
+    <header className="no-print md:hidden bg-primary-container text-on-primary sticky top-0 z-40 shadow-sm flex justify-between items-center px-4 py-3">
+      <Link to="/" className="flex items-center gap-2.5 min-w-0">
+        <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center overflow-hidden shrink-0">
+          <img alt={appTitle} className="w-full h-full object-cover" src={logoSrc} />
+        </div>
+        <span className="font-h3 text-[15px] font-semibold truncate">{appTitle}</span>
+      </Link>
+      <Link
+        to="/akun"
+        className="flex items-center gap-2 rounded-full p-0.5 hover:bg-white/10 transition-colors shrink-0"
+        title="Profil Akun"
+      >
+        <UserAvatar profile={profile} size="w-9 h-9" textSize="text-xs" />
+      </Link>
     </header>
   )
 }
@@ -157,28 +264,48 @@ function MoreMenu({ isOpen, onClose, currentPath, onLogout, profile }) {
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm"></div>
       <div className="relative w-full bg-surface rounded-t-2xl shadow-xl border-t border-outline-variant p-6 pb-24" onClick={(e) => e.stopPropagation()}>
         <div className="w-12 h-1 bg-outline-variant rounded-full mx-auto mb-4"></div>
-        <h3 className="font-h3 text-h3 text-on-surface mb-4">Menu Lainnya</h3>
-        <div className="space-y-4">
+        <div className="flex items-center gap-3 pb-4 mb-4 border-b border-outline-variant/60">
+          <UserAvatar profile={profile} size="w-11 h-11" textSize="text-sm" />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-on-surface truncate">{profile?.nama || 'Pengguna'}</p>
+            <p className="text-xs text-on-surface-variant">{ROLE_LABELS[role] || role}</p>
+          </div>
+          <button
+            onClick={() => {
+              navigate('/akun')
+              onClose()
+            }}
+            className="px-3 py-1.5 rounded-lg bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors"
+          >
+            Profil Akun
+          </button>
+        </div>
+        <div className="space-y-4 max-h-[60vh] overflow-y-auto">
           {groups.map((group) => (
             <div key={group.key}>
+              <p className="px-2 mb-1 text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant/70">
+                {GROUP_LABELS[group.key] || group.key}
+              </p>
               {group.items.map((key) => {
                 const item = MENU_ITEMS[key]
                 if (!item) return null
+                if (key === 'profil' && role !== ROLE.SUPER_ADMIN) return null
+                const isActive = currentPath === item.path
                 return (
                   <button
-                    key={item.label}
+                    key={key}
                     onClick={() => {
                       navigate(item.path)
                       onClose()
                     }}
                     className={`w-full flex items-center gap-4 px-4 py-3 rounded-xl transition-colors ${
-                      currentPath === item.path
-                        ? 'bg-primary-container text-on-primary-container'
-                        : 'hover:bg-surface-container-high'
+                      isActive
+                        ? 'bg-primary-container text-on-primary font-semibold'
+                        : 'hover:bg-surface-container-high text-on-surface'
                     }`}
                   >
-                    <span className="material-symbols-outlined">{item.icon}</span>
-                    <span className="font-label-md text-label-md">{item.label}</span>
+                    <span className="material-symbols-outlined">{getMenuItemIcon(key, role)}</span>
+                    <span className="font-label-md text-label-md">{getMenuItemLabel(key, role)}</span>
                   </button>
                 )
               })}
@@ -190,7 +317,7 @@ function MoreMenu({ isOpen, onClose, currentPath, onLogout, profile }) {
             className="w-full flex items-center gap-4 px-4 py-3 rounded-xl hover:bg-error/10 text-error transition-colors"
           >
             <span className="material-symbols-outlined">logout</span>
-            <span className="font-label-md text-label-md">Logout</span>
+            <span className="font-label-md text-label-md">Keluar</span>
           </button>
         </div>
       </div>
@@ -330,7 +457,7 @@ export default function App() {
   const isAllowed = (path) => {
     if (!session) return false
     if (role === ROLE.SUPER_ADMIN) return true
-    if (path === '/profil') return true
+    if (path === '/profil' || path === '/akun') return true
     return allowedPaths.has(path.replace('/', '')) || allowedPaths.has(path)
   }
 
@@ -342,6 +469,7 @@ export default function App() {
     '/cetak-detail',
     '/presensi',
     '/profil',
+    '/akun',
     '/rekap',
     '/biaya-transport',
     '/jadwal',
@@ -355,6 +483,7 @@ export default function App() {
     '/cetak-detail': '/laporan',
     '/presensi': '/presensi',
     '/profil': '/profil',
+    '/akun': '/akun',
     '/rekap': '/rekap',
     '/biaya-transport': '/transport',
     '/jadwal': '/jadwal',
@@ -372,10 +501,17 @@ export default function App() {
     !isAllowed(routeAccessMap[currentPath])
   const isCetakLaporan = currentPath === '/cetak-laporan' || currentPath === '/cetak-detail'
 
+  const showShell = session && !isCetakLaporan
+
   return (
-    <div className="bg-surface text-on-surface font-body-md antialiased min-h-screen flex flex-col pb-24 md:pb-0">
-      {session && !isCetakLaporan && <TopAppBar currentPath={currentPath} onLogout={handleLogout} profile={profile} mosque={mosque} />}
-      <main className="flex-grow">
+    <div className={`bg-surface text-on-surface font-body-md antialiased min-h-screen ${showShell ? 'flex flex-col md:flex-row pb-24 md:pb-0' : 'flex flex-col'}`}>
+      {showShell && (
+        <>
+          <Sidebar currentPath={currentPath} onLogout={handleLogout} profile={profile} mosque={mosque} />
+          <MobileTopBar profile={profile} mosque={mosque} />
+        </>
+      )}
+      <main className="flex-1 min-w-0">
         <Suspense fallback={<PageFallback />}>
         {currentPath === '/login' && <LoginPage />}
         {currentPath === '/laporan' && isAllowed('/laporan') && <LaporanGaji />}
@@ -383,6 +519,7 @@ export default function App() {
         {currentPath === '/cetak-detail' && isAllowed('/laporan') && <CetakDetailLaporanGaji />}
         {currentPath === '/presensi' && isAllowed('/presensi') && <AttendancePage />}
         {currentPath === '/profil' && (role === ROLE.SUPER_ADMIN ? <UserManagement /> : <MyProfile />)}
+        {currentPath === '/akun' && session && <MyProfile />}
         {currentPath === '/rekap' && isAllowed('/rekap') && <RekapKehadiranSaya />}
         {currentPath === '/biaya-transport' && isAllowed('/transport') && <BiayaTransport />}
         {currentPath === '/jadwal' && isAllowed('/jadwal') && <JadwalPerBulan />}

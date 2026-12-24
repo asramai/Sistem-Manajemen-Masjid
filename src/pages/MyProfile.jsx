@@ -27,6 +27,7 @@ export default function MyProfile() {
   })
   const [message, setMessage] = useState('')
   const [uploading, setUploading] = useState(false)
+  const [showPasswords, setShowPasswords] = useState(false)
   const fileRef = useRef(null)
 
   useEffect(() => {
@@ -116,6 +117,9 @@ export default function MyProfile() {
       if (error) throw error
 
       if (form.newPassword) {
+        if (form.newPassword.length < 8) {
+          throw new Error('Password baru minimal 8 karakter')
+        }
         if (form.newPassword !== form.confirmPassword) {
           throw new Error('Password baru tidak cocok')
         }
@@ -132,6 +136,7 @@ export default function MyProfile() {
       }
 
       await refreshProfile()
+      setForm((prev) => ({ ...prev, currentPassword: '', newPassword: '', confirmPassword: '' }))
       setMessage('Profil berhasil disimpan!')
       addToast('Profil berhasil disimpan!', 'success')
       setEditing(false)
@@ -262,35 +267,56 @@ export default function MyProfile() {
                     rows="2"
                   />
                 </div>
-                <div>
-                  <label className="font-label-md text-label-md text-on-surface block mb-1.5">Password Saat Ini</label>
-                  <input
-                    type="password"
-                    className="w-full px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
-                    value={form.currentPassword}
-                    onChange={(e) => setForm((prev) => ({ ...prev, currentPassword: e.target.value }))}
-                    placeholder="Kosongkan jika tidak ingin ganti password"
-                  />
-                </div>
-                <div>
-                  <label className="font-label-md text-label-md text-on-surface block mb-1.5">Password Baru</label>
-                  <input
-                    type="password"
-                    className="w-full px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
-                    value={form.newPassword}
-                    onChange={(e) => setForm((prev) => ({ ...prev, newPassword: e.target.value }))}
-                    placeholder="Kosongkan jika tidak ingin ganti password"
-                  />
-                </div>
-                <div>
-                  <label className="font-label-md text-label-md text-on-surface block mb-1.5">Konfirmasi Password Baru</label>
-                  <input
-                    type="password"
-                    className="w-full px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
-                    value={form.confirmPassword}
-                    onChange={(e) => setForm((prev) => ({ ...prev, confirmPassword: e.target.value }))}
-                    placeholder="Kosongkan jika tidak ingin ganti password"
-                  />
+                <div className="pt-4 mt-4 border-t border-outline-variant/60 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="material-symbols-outlined text-primary text-[20px]">lock</span>
+                      <h3 className="font-label-md text-label-md font-semibold text-on-surface">Ubah Password (Opsional)</h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowPasswords((prev) => !prev)}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">
+                        {showPasswords ? 'visibility_off' : 'visibility'}
+                      </span>
+                      {showPasswords ? 'Sembunyikan' : 'Tampilkan'}
+                    </button>
+                  </div>
+                  <div>
+                    <label className="font-label-md text-label-md text-on-surface block mb-1.5">Password Saat Ini</label>
+                    <input
+                      type={showPasswords ? 'text' : 'password'}
+                      className="w-full px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
+                      value={form.currentPassword}
+                      onChange={(e) => setForm((prev) => ({ ...prev, currentPassword: e.target.value }))}
+                      placeholder="Kosongkan jika tidak ingin ganti password"
+                      autoComplete="current-password"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-label-md text-label-md text-on-surface block mb-1.5">Password Baru</label>
+                    <input
+                      type={showPasswords ? 'text' : 'password'}
+                      className="w-full px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
+                      value={form.newPassword}
+                      onChange={(e) => setForm((prev) => ({ ...prev, newPassword: e.target.value }))}
+                      placeholder="Minimal 8 karakter"
+                      autoComplete="new-password"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-label-md text-label-md text-on-surface block mb-1.5">Konfirmasi Password Baru</label>
+                    <input
+                      type={showPasswords ? 'text' : 'password'}
+                      className="w-full px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
+                      value={form.confirmPassword}
+                      onChange={(e) => setForm((prev) => ({ ...prev, confirmPassword: e.target.value }))}
+                      placeholder="Ulangi password baru"
+                      autoComplete="new-password"
+                    />
+                  </div>
                 </div>
                 {message && (
                   <p className={`font-body-sm text-body-sm ${message.includes('berhasil') ? 'text-green-600' : 'text-red-600'}`}>{message}</p>
