@@ -1,22 +1,94 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
-import { getMonthRange } from '../utils/date'
-
-const statusStyles = {
-  hadir: 'bg-primary/10 text-primary border border-primary/20',
-  izin: 'bg-secondary/10 text-secondary border border-secondary/20',
-  alpha: 'bg-error/10 text-error border border-error/20',
-}
+import { getLocalToday, getMonthRange, parseLocalDate, getYearOptions } from '../utils/date'
 
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+const REGULAR_PRAYERS = ['Subuh', 'Dzuhur', 'Ashar', 'Maghrib', 'Isya']
+const FRIDAY_PRAYERS = ['Subuh', 'Jumat', 'Ashar', 'Maghrib', 'Isya']
+
+const PRAYER_ICONS = {
+  Subuh: 'wb_twilight',
+  Dzuhur: 'wb_sunny',
+  Jumat: 'mosque',
+  Ashar: 'sunny',
+  Maghrib: 'nights_stay',
+  Isya: 'dark_mode',
+}
+
+function getPrayerOrder(tanggal, existingMap = {}) {
+  const isFriday = parseLocalDate(tanggal).getDay() === 5
+  if (isFriday) {
+    return FRIDAY_PRAYERS.map((name) => (name === 'Jumat' && !existingMap.Jumat && existingMap.Dzuhur ? 'Dzuhur' : name))
+  }
+  return REGULAR_PRAYERS
+}
+
+function getSlotVisual(status) {
+  if (status === 'hadir') {
+    return {
+      card: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+      icon: 'check_circle',
+      iconColor: 'text-emerald-600',
+      fill: 1,
+      badge: 'Hadir',
+      badgeClass: 'bg-emerald-100 text-emerald-800',
+    }
+  }
+  if (status === 'pending') {
+    return {
+      card: 'bg-amber-50 border-amber-200 text-amber-900',
+      icon: 'hourglass_top',
+      iconColor: 'text-amber-600',
+      fill: 0,
+      badge: 'Pending',
+      badgeClass: 'bg-amber-100 text-amber-800',
+    }
+  }
+  if (status === 'izin') {
+    return {
+      card: 'bg-sky-50 border-sky-200 text-sky-900',
+      icon: 'event_busy',
+      iconColor: 'text-sky-600',
+      fill: 0,
+      badge: 'Izin',
+      badgeClass: 'bg-sky-100 text-sky-800',
+    }
+  }
+  if (status === 'alpha') {
+    return {
+      card: 'bg-rose-50 border-rose-200 text-rose-900',
+      icon: 'cancel',
+      iconColor: 'text-rose-600',
+      fill: 1,
+      badge: 'Alpha',
+      badgeClass: 'bg-rose-100 text-rose-800',
+    }
+  }
+  return {
+    card: 'bg-surface-container-low/50 border-outline-variant/30 text-on-surface-variant/65',
+    icon: 'remove',
+    iconColor: 'text-on-surface-variant/40',
+    fill: 0,
+    badge: '-',
+    badgeClass: 'bg-surface-container text-on-surface-variant/60',
+  }
+}
+
+function formatCurrency(value) {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    minimumFractionDigits: 0,
+  }).format(value)
+}
 
 export default function RekapKehadiranSaya() {
   const { profile, session } = useAuth()
   const currentDate = new Date()
   const [selectedMonth, setSelectedMonth] = useState(currentDate.getMonth())
   const [selectedYear, setSelectedYear] = useState(currentDate.getFullYear())
-  const [history, setHistory] = useState([])
+  const [dailyHistory, setDailyHistory] = useState([])
   const [petugas, setPetugas] = useState(null)
   const [loading, setLoading] = useState(true)
   const [rekap, setRekap] = useState({
@@ -30,6 +102,9 @@ export default function RekapKehadiranSaya() {
     gaji: 0,
     totalDiterima: 0,
   })
+
+  const years = useMemo(() => getYearOptions(), [])
+  const today = useMemo(() => getLocalToday(), [])
 
   useEffect(() => {
     if (session?.user?.id) {
@@ -67,8 +142,8 @@ export default function RekapKehadiranSaya() {
     }
 
     if (!petugasResult) {
-      console.warn('No petugas found for user:', session.user.id)
       setPetugas(null)
+      setDailyHistory([])
       setLoading(false)
       return
     }
@@ -77,10 +152,10 @@ export default function RekapKehadiranSaya() {
 
     const { startDate, endDate } = getMonthRange(selectedYear, selectedMonth)
 
-    const [presensiResult, biayaResult, jadwalBulananResult] = await Promise.all([
+    const [presensiResult, biayaResult, jadwalBulananResult, jadwalMasterResult] = await Promise.all([
       supabase
         .from('presensi')
-        .select('status, jadwal_id, tanggal, peran, keterangan')
+        .select('id, status, jadwal_id, tanggal, peran, keterangan')
         .eq('petugas_id', petugasResult.id)
         .gte('tanggal', startDate)
         .lt('tanggal', endDate)
@@ -91,6 +166,7 @@ export default function RekapKehadiranSaya() {
         .select('*')
         .gte('tanggal', startDate)
         .lt('tanggal', endDate),
+      supabase.from('jadwal').select('id, nama_sholat'),
     ])
 
     if (presensiResult.error) {
@@ -101,28 +177,18 @@ export default function RekapKehadiranSaya() {
 
     const biayaMap = {}
     ;(biayaResult.data || []).forEach((b) => {
-      if (!biayaMap[b.nama_sholat]) {
-        biayaMap[b.nama_sholat] = {}
-      }
+      if (!biayaMap[b.nama_sholat]) biayaMap[b.nama_sholat] = {}
       biayaMap[b.nama_sholat][b.peran] = b.nominal
     })
 
     const jadwalBulananMap = {}
     ;(jadwalBulananResult.data || []).forEach((j) => {
-      if (!jadwalBulananMap[j.tanggal]) {
-        jadwalBulananMap[j.tanggal] = {}
-      }
+      if (!jadwalBulananMap[j.tanggal]) jadwalBulananMap[j.tanggal] = {}
       jadwalBulananMap[j.tanggal][j.nama_sholat] = j
     })
 
-    const jadwalIds = [...new Set((presensiResult.data || []).map((r) => r.jadwal_id).filter(Boolean))]
-    const { data: jadwalData } = await supabase
-      .from('jadwal')
-      .select('id, nama_sholat')
-      .in('id', jadwalIds)
-
     const jadwalMap = {}
-    ;(jadwalData || []).forEach((j) => {
+    ;(jadwalMasterResult.data || []).forEach((j) => {
       jadwalMap[j.id] = j.nama_sholat
     })
 
@@ -133,10 +199,10 @@ export default function RekapKehadiranSaya() {
     let transportImam = 0
     let transportMuadzin = 0
 
-    const formatted = (presensiResult.data || []).map((pr) => {
-      const date = new Date(pr.tanggal)
-      const day = date.getDate()
-      const monthStr = date.toLocaleString('id-ID', { month: 'short' })
+    // Group presensi by tanggal -> nama_sholat
+    const byDate = {}
+
+    ;(presensiResult.data || []).forEach((pr) => {
       const namaSholat = jadwalMap[pr.jadwal_id] || 'Sholat'
       let peran = pr.peran || null
 
@@ -155,8 +221,9 @@ export default function RekapKehadiranSaya() {
         peran = petugasResult.role === 'imam' ? 'imam' : petugasResult.role === 'muadzin' ? 'muadzin' : null
       }
 
+      let nominal = 0
       if (pr.status === 'hadir') {
-        const nominal = biayaMap[namaSholat]?.[peran] || 0
+        nominal = biayaMap[namaSholat]?.[peran] || 0
         if (peran === 'imam') {
           hadirImam++
           transportImam += nominal
@@ -170,27 +237,50 @@ export default function RekapKehadiranSaya() {
         alpha++
       }
 
-      return {
-        id: pr.id,
-        day,
-        month: monthStr.charAt(0).toUpperCase() + monthStr.slice(1),
-        title: namaSholat,
-        time: pr.keterangan || '-',
-        status: pr.status.charAt(0).toUpperCase() + pr.status.slice(1),
-        icon: pr.status === 'hadir' ? 'schedule' : pr.status === 'izin' ? 'info' : 'error',
+      if (!byDate[pr.tanggal]) byDate[pr.tanggal] = {}
+      byDate[pr.tanggal][namaSholat] = {
+        status: pr.status,
         peran: peran ? peran.charAt(0).toUpperCase() + peran.slice(1) : null,
+        nominal,
+        keterangan: pr.keterangan || null,
       }
     })
 
-    setHistory(formatted)
+    const groupedDays = Object.keys(byDate)
+      .sort((a, b) => (a < b ? 1 : -1))
+      .map((tanggal) => {
+        const dayRecords = byDate[tanggal]
+        const prayerNames = getPrayerOrder(tanggal, dayRecords)
+
+        const slots = prayerNames.map((namaSholat) => {
+          const rec = dayRecords[namaSholat] || null
+          return {
+            namaSholat,
+            status: rec?.status || null,
+            peran: rec?.peran || null,
+            nominal: rec?.nominal || 0,
+            keterangan: rec?.keterangan || null,
+          }
+        })
+
+        const hadirCount = slots.filter((s) => s.status === 'hadir').length
+        const dayTransport = slots.reduce((sum, s) => sum + (s.status === 'hadir' ? s.nominal : 0), 0)
+
+        return {
+          tanggal,
+          slots,
+          hadirCount,
+          dayTransport,
+        }
+      })
+
+    setDailyHistory(groupedDays)
 
     const totalTransport = transportImam + transportMuadzin
-    let gaji = 0
-    if (petugasResult.tipe_honor === 'per_hadir') {
-      gaji = (hadirImam + hadirMuadzin) * (petugasResult.honor_per_hadir || 0)
-    } else {
-      gaji = petugasResult.honor_bulanan || 0
-    }
+    const gaji =
+      petugasResult.tipe_honor === 'per_hadir'
+        ? (hadirImam + hadirMuadzin) * (petugasResult.honor_per_hadir || 0)
+        : petugasResult.honor_bulanan || 0
 
     setRekap({
       hadirImam,
@@ -207,208 +297,253 @@ export default function RekapKehadiranSaya() {
     setLoading(false)
   }
 
-  function formatCurrency(value) {
-    return new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      minimumFractionDigits: 0,
-    }).format(value)
-  }
-
-  const currentYear = new Date().getFullYear()
-  const years = useMemo(() => {
-    const startYear = currentYear - 2
-    const endYear = currentYear + 1
-    return Array.from({ length: endYear - startYear + 1 }, (_, i) => startYear + i)
-  }, [currentYear])
-
   return (
-    <div className="ambient-bg flex-grow w-full max-w-container-max mx-auto px-4 py-lg md:py-8 grid grid-cols-1 md:grid-cols-12 gap-gutter">
-      {/* Header Section */}
-      <div className="col-span-1 md:col-span-12 mb-4">
+    <div className="ambient-bg flex-grow min-h-full">
+      <div className="max-w-container-max mx-auto px-4 md:px-gutter pt-6 md:pt-8 pb-12 space-y-6">
+        {/* Header Section */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
           <div>
-            <h2 className="font-headline-lg text-headline-lg text-on-surface mb-2">Rekap Kehadiran Saya</h2>
-            <p className="font-body-md text-on-surface-variant">Pantau aktivitas dan honorarium Anda bulan ini.</p>
+            <h1 className="font-h1 text-h1 text-on-surface mb-1">Rekap Kehadiran Saya</h1>
+            <p className="font-body-sm text-body-sm text-on-surface-variant">
+              Ringkasan kehadiran per tanggal (5 waktu sholat) dan estimasi honorarium bulan {MONTHS[selectedMonth]} {selectedYear}.
+            </p>
           </div>
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <button
               type="button"
               onClick={() => window.print()}
-              className="no-print inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-on-primary hover:bg-primary-container transition-colors font-label-md text-label-md shadow-sm"
+              className="no-print inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-on-primary hover:bg-primary-container transition-colors text-sm font-semibold shadow-sm"
               title="Cetak atau simpan slip transport sebagai PDF"
             >
-              <span className="material-symbols-outlined text-lg">print</span>
+              <span className="material-symbols-outlined text-[18px]">print</span>
               Cetak Slip
             </button>
-            <div className="relative inline-block text-left">
-              <select
-                className="block w-full pl-4 pr-10 py-2 text-base border-outline-variant focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-lg glass-card text-on-surface font-label-md cursor-pointer appearance-none"
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(Number(e.target.value))}
-              >
-                {MONTHS.map((month, index) => (
-                  <option key={month} value={index}>{month}</option>
-                ))}
-              </select>
-              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-on-surface-variant">
-                <span className="material-symbols-outlined text-xl">expand_more</span>
-              </div>
-            </div>
-            <div className="relative inline-block text-left">
-              <select
-                className="block w-full pl-4 pr-10 py-2 text-base border-outline-variant focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-lg glass-card text-on-surface font-label-md cursor-pointer appearance-none"
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(Number(e.target.value))}
-              >
-                {years.map((year) => (
-                  <option key={year} value={year}>{year}</option>
-                ))}
-              </select>
-              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-on-surface-variant">
-                <span className="material-symbols-outlined text-xl">expand_more</span>
-              </div>
-            </div>
+            <select
+              className="px-3.5 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm font-medium text-on-surface shadow-sm"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(Number(e.target.value))}
+            >
+              {MONTHS.map((month, index) => (
+                <option key={month} value={index}>{month}</option>
+              ))}
+            </select>
+            <select
+              className="px-3.5 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm font-medium text-on-surface shadow-sm"
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(Number(e.target.value))}
+            >
+              {years.map((year) => (
+                <option key={year} value={year}>{year}</option>
+              ))}
+            </select>
           </div>
         </div>
-      </div>
 
-      {/* Left Column: Profile & Stats */}
-      {petugas ? (
-        <div className="col-span-1 md:col-span-4 flex flex-col gap-md">
-          {/* Profile Summary Card */}
-          <div className="glass-card rounded-xl p-6 relative overflow-hidden">
-            <div className="absolute -right-10 -top-10 w-32 h-32 bg-primary/5 rounded-full blur-2xl"></div>
-            <div className="flex items-center gap-4 relative z-10">
-              <div className="w-16 h-16 rounded-full bg-surface-container-high border-2 border-white shadow-sm overflow-hidden shrink-0">
-                {petugas?.avatar_url ? (
-                  <img alt={profile?.nama || 'Avatar'} className="w-full h-full object-cover" src={petugas.avatar_url} />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-secondary font-h3">
-                    {profile?.nama?.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)}
-                  </div>
-                )}
+        {/* Main Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column: Profile, Stats & Finance */}
+          {petugas ? (
+            <div className="lg:col-span-4 space-y-4">
+              {/* Profile Summary Card */}
+              <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 shadow-sm flex items-center gap-4">
+                <div className="w-14 h-14 rounded-full bg-surface-container-high border-2 border-primary/15 overflow-hidden shrink-0">
+                  {petugas?.avatar_url ? (
+                    <img alt={profile?.nama || 'Avatar'} className="w-full h-full object-cover" src={petugas.avatar_url} />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-secondary font-h3 text-lg">
+                      {profile?.nama?.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) || 'U'}
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <h2 className="font-semibold text-on-surface truncate">{profile?.nama || 'Pengguna'}</h2>
+                  <span className="mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-secondary-container text-on-secondary-container">
+                    {petugas?.role || 'Petugas'}
+                  </span>
+                </div>
               </div>
-              <div>
-                <h3 className="font-title-md text-title-md text-on-surface">{profile?.nama || 'User'}</h3>
-                <div className="mt-1 inline-flex items-center px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-secondary-container text-on-secondary-container">
-                  {petugas?.role || 'Petugas'}
+
+              {/* Attendance Stats */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 shadow-sm">
+                  <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-2.5">
+                    <span className="material-symbols-outlined text-[18px]" style={{ fontVariationSettings: "'FILL' 1" }}>mosque</span>
+                  </div>
+                  <p className="text-2xl font-bold text-on-surface leading-tight">{rekap.hadirImam}</p>
+                  <p className="text-xs text-on-surface-variant mt-0.5">Hadir Imam</p>
+                </div>
+                <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 shadow-sm">
+                  <div className="w-8 h-8 rounded-lg bg-secondary/10 text-secondary flex items-center justify-center mb-2.5">
+                    <span className="material-symbols-outlined text-[18px]" style={{ fontVariationSettings: "'FILL' 1" }}>record_voice_over</span>
+                  </div>
+                  <p className="text-2xl font-bold text-on-surface leading-tight">{rekap.hadirMuadzin}</p>
+                  <p className="text-xs text-on-surface-variant mt-0.5">Hadir Muadzin</p>
+                </div>
+                <div className="bg-surface-container-lowest border border-sky-200/70 rounded-2xl p-4 shadow-sm">
+                  <p className="text-xs text-sky-700 font-medium">Izin</p>
+                  <p className="text-xl font-bold text-sky-800 mt-0.5">{rekap.izin}</p>
+                </div>
+                <div className="bg-surface-container-lowest border border-rose-200/70 rounded-2xl p-4 shadow-sm">
+                  <p className="text-xs text-rose-700 font-medium">Alpha</p>
+                  <p className="text-xl font-bold text-rose-800 mt-0.5">{rekap.alpha}</p>
+                </div>
+              </div>
+
+              {/* Financial Summary */}
+              <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-5 shadow-sm space-y-3">
+                <h3 className="font-semibold text-on-surface flex items-center gap-2">
+                  <span className="material-symbols-outlined text-primary text-[20px]">payments</span>
+                  Ringkasan Honor & Transport
+                </h3>
+                <div className="space-y-2.5 text-sm">
+                  <div className="flex justify-between items-center">
+                    <span className="text-on-surface-variant">Transport Imam</span>
+                    <span className="font-medium text-on-surface tabular-nums">{formatCurrency(rekap.transportImam)}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-on-surface-variant">Transport Muadzin</span>
+                    <span className="font-medium text-on-surface tabular-nums">{formatCurrency(rekap.transportMuadzin)}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-on-surface-variant">Total Transport</span>
+                    <span className="font-semibold text-on-surface tabular-nums">{formatCurrency(rekap.totalTransport)}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-on-surface-variant">Gaji Pokok</span>
+                    <span className="font-semibold text-on-surface tabular-nums">{formatCurrency(rekap.gaji)}</span>
+                  </div>
+                  <div className="border-t border-outline-variant/60 pt-3 flex justify-between items-center">
+                    <span className="font-semibold text-on-surface">Total Diterima</span>
+                    <span className="text-lg font-bold text-primary tabular-nums">{formatCurrency(rekap.totalDiterima)}</span>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="lg:col-span-4">
+              <div className="bg-surface-container-lowest border border-outline-variant rounded-2xl p-8 text-center shadow-sm">
+                <span className="material-symbols-outlined text-4xl text-on-surface-variant mb-3">person_off</span>
+                <p className="text-sm text-on-surface-variant">
+                  Data petugas tidak ditemukan. Hubungi admin untuk menghubungkan akun Anda dengan data petugas.
+                </p>
+              </div>
+            </div>
+          )}
 
-          {/* Stats Grid */}
-          <div className="grid grid-cols-2 gap-md">
-            <div className="glass-card rounded-xl p-4 flex flex-col justify-between">
-              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center mb-3">
-                <span className="material-symbols-outlined text-primary text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>mosque</span>
-              </div>
-              <div>
-                <p className="font-display-lg text-display-lg text-on-surface leading-tight">{rekap.hadirImam}</p>
-                <p className="font-label-md text-label-md text-on-surface-variant mt-1">Hadir sebagai Imam</p>
-              </div>
-            </div>
-            <div className="glass-card rounded-xl p-4 flex flex-col justify-between">
-              <div className="w-8 h-8 rounded-full bg-secondary/10 flex items-center justify-center mb-3">
-                <span className="material-symbols-outlined text-secondary text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>record_voice_over</span>
-              </div>
-              <div>
-                <p className="font-display-lg text-display-lg text-on-surface leading-tight">{rekap.hadirMuadzin}</p>
-                <p className="font-label-md text-label-md text-on-surface-variant mt-1">Hadir sebagai Muadzin</p>
+          {/* Right Column: Daily Grouped 5-Prayer History */}
+          <div className="lg:col-span-8 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h2 className="font-h3 text-[18px] font-semibold text-on-surface">Riwayat Kehadiran Per Tanggal</h2>
+              <div className="flex flex-wrap items-center gap-3 text-[11px] text-on-surface-variant">
+                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Hadir</span>
+                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Pending</span>
+                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-sky-500"></span> Izin</span>
+                <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Alpha</span>
               </div>
             </div>
-            <div className="glass-card rounded-xl p-4 flex flex-col justify-between">
-              <div className="w-8 h-8 rounded-full bg-tertiary/10 flex items-center justify-center mb-3">
-                <span className="material-symbols-outlined text-tertiary text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>commute</span>
-              </div>
-              <div>
-                <p className="font-title-md text-title-md text-on-surface leading-tight text-right tabular-nums">{formatCurrency(rekap.transportImam)}</p>
-                <p className="font-label-md text-label-md text-on-surface-variant mt-1">Transport Imam</p>
-              </div>
-            </div>
-            <div className="glass-card rounded-xl p-4 flex flex-col justify-between">
-              <div className="w-8 h-8 rounded-full bg-tertiary/10 flex items-center justify-center mb-3">
-                <span className="material-symbols-outlined text-tertiary text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>commute</span>
-              </div>
-              <div>
-                <p className="font-title-md text-title-md text-on-surface leading-tight text-right tabular-nums">{formatCurrency(rekap.transportMuadzin)}</p>
-                <p className="font-label-md text-label-md text-on-surface-variant mt-1">Transport Muadzin</p>
-              </div>
-            </div>
-          </div>
 
-          {/* Financial Summary */}
-          <div className="glass-card rounded-xl p-6 border border-outline-variant">
-            <h3 className="font-title-md text-title-md text-on-surface mb-4">Ringkasan Keuangan</h3>
-            <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="font-body-md text-body-md text-on-surface-variant">Total Transport</span>
-                <span className="font-body-md text-body-md text-on-surface font-semibold">{formatCurrency(rekap.totalTransport)}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="font-body-md text-body-md text-on-surface-variant">Gaji Pokok</span>
-                <span className="font-body-md text-body-md text-on-surface font-semibold">{formatCurrency(rekap.gaji)}</span>
-              </div>
-              <div className="border-t border-outline-variant pt-3 flex justify-between items-center">
-                <span className="font-label-md text-label-md text-on-surface font-semibold">Total Diterima</span>
-                <span className="font-title-md text-title-md text-primary font-bold">{formatCurrency(rekap.totalDiterima)}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="col-span-1 md:col-span-4">
-          <div className="glass-card rounded-xl p-8 text-center">
-            <span className="material-symbols-outlined text-4xl text-on-surface-variant mb-4">person_off</span>
-            <p className="font-body-md text-body-md text-on-surface-variant">
-              Data petugas tidak ditemukan. Hubungi admin untuk menghubungkan akun Anda dengan data petugas.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Right Column: History List */}
-      <div className="col-span-1 md:col-span-8">
-        <div className="glass-card rounded-xl p-6 h-full flex flex-col">
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="font-title-md text-title-md text-on-surface">Riwayat Kehadiran</h3>
-          </div>
-          {/* Scrollable List Area */}
-          <div className="flex-grow overflow-y-auto no-scrollbar pr-2 space-y-3" style={{ maxHeight: '500px' }}>
             {loading ? (
-              <div className="flex items-center justify-center min-h-[200px]">
-                <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+              <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-12 flex items-center justify-center shadow-sm">
+                <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
               </div>
-            ) : history.length === 0 ? (
-              <p className="text-center text-on-surface-variant py-8">Belum ada data kehadiran untuk bulan ini.</p>
+            ) : dailyHistory.length === 0 ? (
+              <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-10 text-center shadow-sm">
+                <span className="material-symbols-outlined text-5xl text-on-surface-variant/60 mb-3">history</span>
+                <p className="text-sm text-on-surface-variant">Belum ada data kehadiran untuk bulan ini.</p>
+              </div>
             ) : (
-              history.map((item) => (
-                <div
-                  key={item.id}
-                  className={`flex items-center justify-between p-4 rounded-lg hover:bg-surface-container-lowest border border-outline-variant/20 transition-colors group ${
-                    item.status === 'Alpha' ? 'opacity-75 hover:opacity-100' : ''
-                  }`}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-lg bg-surface-container-high flex flex-col items-center justify-center text-primary group-hover:bg-primary group-hover:text-on-primary transition-colors">
-                      <span className="font-bold text-lg leading-none font-headline-lg-mobile">{item.day}</span>
-                      <span className="text-[10px] uppercase font-semibold font-label-md">{item.month}</span>
-                    </div>
-                    <div>
-                      <p className="font-body-md font-semibold text-on-surface">{item.title}</p>
-                      <p className="font-body-md text-sm text-on-surface-variant flex items-center gap-1 mt-0.5">
-                        <span className="material-symbols-outlined text-[14px]">{item.icon}</span>
-                        {item.time}
-                        {item.peran && <span className="ml-2 text-xs font-semibold text-primary">({item.peran})</span>}
-                      </p>
-                    </div>
-                  </div>
-                  <div className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${statusStyles[item.status.toLowerCase()] || statusStyles['hadir']}`}>
-                    {item.status}
-                  </div>
-                </div>
-              ))
+              <div className="space-y-3.5">
+                {dailyHistory.map((group) => {
+                  const dateObj = parseLocalDate(group.tanggal)
+                  const dayNum = dateObj.getDate()
+                  const monthShort = dateObj.toLocaleString('id-ID', { month: 'short' })
+                  const dayName = dateObj.toLocaleString('id-ID', { weekday: 'long' })
+                  const isToday = group.tanggal === today
+
+                  return (
+                    <section
+                      key={group.tanggal}
+                      className={`bg-surface-container-lowest rounded-2xl border shadow-sm overflow-hidden break-inside-avoid ${
+                        isToday ? 'border-primary ring-1 ring-primary/20' : 'border-outline-variant/60'
+                      }`}
+                    >
+                      {/* Day Header */}
+                      <div className={`px-4 py-3 flex items-center justify-between gap-3 border-b ${
+                        isToday ? 'bg-primary/[0.04] border-primary/15' : 'bg-surface-bright border-outline-variant/40'
+                      }`}>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className={`w-11 h-11 rounded-xl flex flex-col items-center justify-center shrink-0 ${
+                            isToday ? 'bg-primary-container text-on-primary' : 'bg-surface-container-high text-primary'
+                          }`}>
+                            <span className="font-bold text-base leading-none">{dayNum}</span>
+                            <span className="text-[9px] uppercase font-semibold tracking-wider mt-0.5">{monthShort}</span>
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="font-semibold text-sm text-on-surface">{dayName}</h3>
+                              {isToday && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-secondary-container text-on-secondary-container">
+                                  Hari Ini
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-on-surface-variant">
+                              {dayNum} {MONTHS[dateObj.getMonth()]} {dateObj.getFullYear()}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
+                          <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                            {group.hadirCount} hadir
+                          </span>
+                          {group.dayTransport > 0 && (
+                            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary tabular-nums">
+                              {formatCurrency(group.dayTransport)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 5 Prayer Slots */}
+                      <div className="p-3 grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        {group.slots.map((slot) => {
+                          const visual = getSlotVisual(slot.status)
+                          return (
+                            <div
+                              key={slot.namaSholat}
+                              className={`rounded-xl border p-2.5 flex flex-col justify-between gap-2 ${visual.card}`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="inline-flex items-center gap-1 text-xs font-bold">
+                                  <span className="material-symbols-outlined text-[15px] opacity-80">
+                                    {PRAYER_ICONS[slot.namaSholat] || 'schedule'}
+                                  </span>
+                                  {slot.namaSholat}
+                                </span>
+                                <span
+                                  className={`material-symbols-outlined text-[16px] ${visual.iconColor}`}
+                                  style={{ fontVariationSettings: `'FILL' ${visual.fill}` }}
+                                >
+                                  {visual.icon}
+                                </span>
+                              </div>
+                              <div className="space-y-1">
+                                <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${visual.badgeClass}`}>
+                                  {visual.badge}
+                                </span>
+                                {slot.peran && (
+                                  <p className="text-[11px] font-medium truncate opacity-90">{slot.peran}</p>
+                                )}
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </section>
+                  )
+                })}
+              </div>
             )}
           </div>
         </div>
