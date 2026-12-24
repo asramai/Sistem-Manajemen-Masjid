@@ -2,6 +2,7 @@ import React, { useState, useEffect, Suspense, lazy } from 'react'
 import { useLocation, useNavigate, Navigate, Link } from 'react-router-dom'
 import { useAuth } from './contexts/AuthContext'
 import { supabase } from './lib/supabase'
+import InstallAppBanner from './components/InstallAppBanner'
 
 const AttendancePage = lazy(() => import('./pages/AttendancePage'))
 const LaporanGaji = lazy(() => import('./pages/LaporanGaji'))
@@ -565,6 +566,7 @@ export default function App() {
           onLogout={handleLogout}
         />
       )}
+      {!isCetakLaporan && <InstallAppBanner />}
     </div>
   )
 }

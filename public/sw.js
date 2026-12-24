@@ -1,8 +1,14 @@
 // Minimal Service Worker for PWA installability & static asset fallback.
 // Deliberately avoids caching Supabase API calls so data stays fresh & secure.
 
-const CACHE_NAME = 'masjid-app-shell-v1'
-const SHELL_ASSETS = ['/', '/manifest.json', '/icon.svg']
+const CACHE_NAME = 'masjid-app-shell-v2'
+const SHELL_ASSETS = [
+  '/',
+  '/manifest.json',
+  '/icon.svg',
+  '/icon-192.png',
+  '/icon-512.png',
+]
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
