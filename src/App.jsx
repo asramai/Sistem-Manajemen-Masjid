@@ -409,7 +409,6 @@ export default function App() {
   const [mosque, setMosque] = useState(null)
 
   useEffect(() => {
-    if (!session) return
     let active = true
     supabase
       .from('profil_masjid')
@@ -421,6 +420,11 @@ export default function App() {
         setMosque(data)
         if (data.nama_masjid && data.nama_masjid !== 'Masjid ...') {
           document.title = data.nama_masjid
+        }
+        if (data.logo_url) {
+          document.querySelectorAll("link[rel='icon'], link[rel='apple-touch-icon']").forEach((el) => {
+            el.setAttribute('href', data.logo_url)
+          })
         }
       })
     return () => {
@@ -566,7 +570,7 @@ export default function App() {
           onLogout={handleLogout}
         />
       )}
-      {!isCetakLaporan && <InstallAppBanner />}
+      {!isCetakLaporan && <InstallAppBanner logoSrc={mosque?.logo_url} />}
     </div>
   )
 }

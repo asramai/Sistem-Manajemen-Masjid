@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 
 const DISMISS_KEY = 'pwa_install_banner_dismissed_v1'
 
-export default function InstallAppBanner() {
+export default function InstallAppBanner({ logoSrc }) {
   const [deferredPrompt, setDeferredPrompt] = useState(null)
   const [showIosGuide, setShowIosGuide] = useState(false)
   const [dismissed, setDismissed] = useState(() => {
@@ -77,9 +77,12 @@ export default function InstallAppBanner() {
     <div className="no-print fixed bottom-20 md:bottom-5 left-4 right-4 md:left-auto md:right-5 md:max-w-sm z-[65]">
       <div className="bg-surface-container-lowest border border-outline-variant shadow-lg rounded-2xl p-4 flex items-start gap-3">
         <img
-          src="/icon-192.png"
+          src={logoSrc || '/icon-192.png'}
           alt="Ikon Aplikasi"
-          className="w-11 h-11 rounded-xl shrink-0 shadow-sm"
+          className="w-11 h-11 rounded-xl shrink-0 shadow-sm object-contain bg-white border border-outline-variant/40"
+          onError={(e) => {
+            e.currentTarget.src = '/icon-192.png'
+          }}
         />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-on-surface leading-tight">
