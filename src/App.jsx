@@ -16,6 +16,7 @@ const KonfirmasiIzin = lazy(() => import('./pages/KonfirmasiIzin'))
 const HomePage = lazy(() => import('./pages/HomePage'))
 const CetakLaporanGaji = lazy(() => import('./pages/CetakLaporanGaji'))
 const CetakDetailLaporanGaji = lazy(() => import('./pages/CetakDetailLaporanGaji'))
+const CetakPresensiHarian = lazy(() => import('./pages/CetakPresensiHarian'))
 const MyProfile = lazy(() => import('./pages/MyProfile'))
 const PresensiSaya = lazy(() => import('./pages/PresensiSaya'))
 
@@ -472,6 +473,7 @@ export default function App() {
     '/laporan',
     '/cetak-laporan',
     '/cetak-detail',
+    '/cetak-presensi-harian',
     '/presensi',
     '/profil',
     '/akun',
@@ -486,6 +488,7 @@ export default function App() {
     '/laporan': '/laporan',
     '/cetak-laporan': '/laporan',
     '/cetak-detail': '/laporan',
+    '/cetak-presensi-harian': '/laporan',
     '/presensi': '/presensi',
     '/profil': '/profil',
     '/akun': '/akun',
@@ -504,7 +507,10 @@ export default function App() {
     currentPath !== '/login' &&
     routeAccessMap[currentPath] &&
     !isAllowed(routeAccessMap[currentPath])
-  const isCetakLaporan = currentPath === '/cetak-laporan' || currentPath === '/cetak-detail'
+  const isCetakLaporan =
+    currentPath === '/cetak-laporan' ||
+    currentPath === '/cetak-detail' ||
+    currentPath === '/cetak-presensi-harian'
 
   const showShell = session && !isCetakLaporan
 
@@ -522,6 +528,7 @@ export default function App() {
         {currentPath === '/laporan' && isAllowed('/laporan') && <LaporanGaji />}
         {currentPath === '/cetak-laporan' && isAllowed('/laporan') && <CetakLaporanGaji />}
         {currentPath === '/cetak-detail' && isAllowed('/laporan') && <CetakDetailLaporanGaji />}
+        {currentPath === '/cetak-presensi-harian' && isAllowed('/laporan') && <CetakPresensiHarian />}
         {currentPath === '/presensi' && isAllowed('/presensi') && <AttendancePage />}
         {currentPath === '/profil' && (role === ROLE.SUPER_ADMIN ? <UserManagement /> : <MyProfile />)}
         {currentPath === '/akun' && session && <MyProfile />}

@@ -265,6 +265,11 @@ export default function LaporanGaji() {
       return
     }
 
+    if (type === 'pdf-presensi-harian') {
+      navigate(`/cetak-presensi-harian?bulan=${selectedMonth}&tahun=${selectedYear}`)
+      return
+    }
+
     if (type === 'excel') {
       downloadExcel(rows, `laporan-gaji-${months[selectedMonth]}-${selectedYear}.csv`)
       return
@@ -358,6 +363,19 @@ export default function LaporanGaji() {
                     <div>
                       <p className="font-label-md text-label-md text-on-surface">PDF Detail</p>
                       <p className="font-body-sm text-body-sm text-on-surface-variant">Semua kolom rincian</p>
+                    </div>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowDownloadMenu(false)
+                      handleDownload('pdf-presensi-harian')
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-surface-container-high transition-colors text-left"
+                  >
+                    <span className="material-symbols-outlined text-amber-700">calendar_view_month</span>
+                    <div>
+                      <p className="font-label-md text-label-md text-on-surface">Presensi Harian</p>
+                      <p className="font-body-sm text-body-sm text-on-surface-variant">Imam &amp; Muadzin per tanggal</p>
                     </div>
                   </button>
                   <button
