@@ -1,24 +1,34 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { useNavigate, Navigate } from 'react-router-dom'
 
-const petugasRoles = ['imam', 'muadzin', 'bilal', 'marbot']
+const petugasRoles = ['imam', 'muadzin', 'relawan', 'bilal', 'marbot']
 const honorTypes = ['per_hadir', 'bulanan']
 
 const petugasRoleBadgeClass = {
   'imam': 'bg-slate-900 text-white border border-slate-900',
   'muadzin': 'bg-indigo-100 text-indigo-800 border border-indigo-200',
+  'relawan': 'bg-amber-100 text-amber-800 border border-amber-200',
   'bilal': 'bg-emerald-100 text-emerald-800 border border-emerald-200',
-  'marbot': 'bg-amber-100 text-amber-800 border border-amber-200',
+  'marbot': 'bg-sky-100 text-sky-800 border border-sky-200',
 }
 
 const petugasRoleLabel = {
   'imam': 'Imam',
   'muadzin': 'Muadzin',
+  'relawan': 'Relawan',
   'bilal': 'Bilal',
   'marbot': 'Marbot',
+}
+
+const PETUGAS_SORT_ORDER = {
+  imam: 0,
+  muadzin: 1,
+  bilal: 2,
+  marbot: 3,
+  relawan: 4,
 }
 
 const roles = ['super_admin', 'admin', 'takmir', 'petugas']
@@ -493,6 +503,49 @@ export default function UserManagement() {
   const [savingUser, setSavingUser] = useState(false)
   const [userForm, setUserForm] = useState({ nama: '', email: '', password: '', role: 'admin', phone: '', petugas_id: '' })
   const [petugasWithoutAccount, setPetugasWithoutAccount] = useState([])
+  const [petugasSearch, setPetugasSearch] = useState('')
+  const [petugasRoleFilter, setPetugasRoleFilter] = useState('semua')
+  const [userSearch, setUserSearch] = useState('')
+  const [userRoleFilter, setUserRoleFilter] = useState('semua')
+
+  const filteredPetugas = useMemo(() => {
+    const q = petugasSearch.trim().toLowerCase()
+    return [...petugasList]
+      .filter((p) => {
+        const matchRole = petugasRoleFilter === 'semua' || p.role === petugasRoleFilter
+        const matchSearch =
+          !q ||
+          (p.nama || '').toLowerCase().includes(q) ||
+          (p.phone || '').toLowerCase().includes(q) ||
+          (p.role || '').toLowerCase().includes(q)
+        return matchRole && matchSearch
+      })
+      .sort((a, b) => {
+        const pa = PETUGAS_SORT_ORDER[a.role] ?? 9
+        const pb = PETUGAS_SORT_ORDER[b.role] ?? 9
+        if (pa !== pb) return pa - pb
+        return (a.nama || '').localeCompare(b.nama || '', 'id')
+      })
+  }, [petugasList, petugasSearch, petugasRoleFilter])
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase()
+    return users.filter((u) => {
+      const matchRole = userRoleFilter === 'semua' || u.role === userRoleFilter
+      const matchSearch =
+        !q ||
+        (u.nama || '').toLowerCase().includes(q) ||
+        (u.email || '').toLowerCase().includes(q) ||
+        (u.phone || '').toLowerCase().includes(q)
+      return matchRole && matchSearch
+    })
+  }, [users, userSearch, userRoleFilter])
+
+  const petugasStats = useMemo(() => ({
+    imam: petugasList.filter((p) => p.role === 'imam').length,
+    muadzin: petugasList.filter((p) => p.role === 'muadzin').length,
+    relawan: petugasList.filter((p) => p.role === 'relawan').length,
+  }), [petugasList])
 
   useEffect(() => {
     fetchData()
@@ -550,10 +603,6 @@ export default function UserManagement() {
     setProfilMasjid(profilData)
     setLoading(false)
   }
-
-  const filteredUsers = users
-
-  const filteredPetugas = petugasList
 
   const handleRoleChange = async (id, newRole) => {
     const { error } = await supabase
@@ -677,223 +726,341 @@ export default function UserManagement() {
   }
 
   return (
-    <div className="max-w-container-max mx-auto px-margin-mobile md:px-gutter pt-8 pb-12">
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-4">
-        <div>
-          <h1 className="font-h1 text-h1 text-on-surface mb-2">Profil &amp; Manajemen</h1>
-          <p className="font-body-md text-body-md text-on-surface-variant">Kelola identitas masjid, petugas ibadah, dan pengguna sistem.</p>
-        </div>
-        <div className="flex gap-3">
-          <button
-            onClick={() => signOut()}
-            className="bg-error text-on-error hover:opacity-90 transition-colors duration-200 px-6 py-3 rounded-xl font-label-md text-label-md flex items-center gap-2 shadow-sm"
-          >
-            <span className="material-symbols-outlined">logout</span>
-            Logout
-          </button>
+    <div className="ambient-bg flex-grow min-h-full">
+      <div className="max-w-container-max mx-auto px-4 md:px-gutter pt-6 md:pt-8 pb-12 space-y-6">
+        {/* Page Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+          <div>
+            <h1 className="font-h1 text-h1 text-on-surface mb-1">Profil &amp; Manajemen</h1>
+            <p className="font-body-sm text-body-sm text-on-surface-variant">
+              Kelola identitas masjid, daftar petugas ibadah, relawan, dan pengguna sistem.
+            </p>
+          </div>
           {currentTab === 'petugas' && (
             <button
               onClick={openAdd}
-              className="bg-primary text-on-primary hover:bg-primary-container transition-colors duration-200 px-6 py-3 rounded-xl font-label-md text-label-md flex items-center gap-2 shadow-sm hover:shadow-md"
+              className="inline-flex items-center gap-2 bg-primary-container text-on-primary hover:bg-primary transition-colors px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm"
             >
-              <span className="material-symbols-outlined">add</span>
+              <span className="material-symbols-outlined text-[20px]">add</span>
               Tambah Petugas
             </button>
           )}
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-1.5 mb-6 inline-flex gap-1">
-        {[
-          { id: 'identitas', label: 'Identitas Masjid', icon: 'account_balance' },
-          { id: 'petugas', label: 'Daftar Petugas Ibadah', icon: 'group' },
-          { id: 'pengguna', label: 'Daftar Pengguna', icon: 'people' },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setCurrentTab(tab.id)}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-lg font-label-md text-label-md transition-all duration-200 ${
-              currentTab === tab.id
-                ? 'bg-primary text-on-primary shadow-sm'
-                : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
-            }`}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>{tab.icon}</span>
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Tab Content */}
-      {currentTab === 'identitas' && (
-        <div className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-6">
-          <h3 className="font-h3 text-h3 text-on-surface mb-6">Identitas Masjid (Kop Surat)</h3>
-          <form onSubmit={handleSaveProfil} className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="md:col-span-2">
-              <label className="font-label-md text-label-md text-on-surface block mb-1.5">Nama Masjid</label>
-              <input name="nama_masjid" defaultValue={profilMasjid?.nama_masjid || ''} className="w-full px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md" required />
-            </div>
-            <div className="md:col-span-2">
-              <label className="font-label-md text-label-md text-on-surface block mb-1.5">Alamat</label>
-              <textarea name="alamat" defaultValue={profilMasjid?.alamat || ''} rows="2" className="w-full px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"></textarea>
-            </div>
-            <div>
-              <label className="font-label-md text-label-md text-on-surface block mb-1.5">Nomor Kontak</label>
-              <input name="nomor_kontak" defaultValue={profilMasjid?.nomor_kontak || ''} className="w-full px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md" />
-            </div>
-            <div>
-              <label className="font-label-md text-label-md text-on-surface block mb-1.5">Logo URL</label>
-              <div className="flex gap-2">
-                <input name="logo_url" id="logo_url" defaultValue={profilMasjid?.logo_url || ''} className="flex-1 px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md" />
-                <button type="button" onClick={() => document.getElementById('logo_file').click()} className="px-4 py-2.5 rounded-lg border border-outline-variant hover:bg-surface-container-high transition-colors font-label-md text-label-md">
-                  Upload
-                </button>
-                <input id="logo_file" type="file" accept="image/*" className="hidden" onChange={async (e) => {
-                  const file = e.target.files?.[0]
-                  if (!file) return
-                  try {
-                    const fileExt = 'png'
-                    const fileName = `${Math.random()}.${fileExt}`
-                    const filePath = `logo/${fileName}`
-                    const { error: uploadError } = await supabase.storage.from('logo').upload(filePath, file)
-                    if (uploadError) throw uploadError
-                    const { data } = supabase.storage.from('logo').getPublicUrl(filePath)
-                    document.getElementById('logo_url').value = data.publicUrl
-                  } catch (err) {
-                    addToast('Gagal upload logo: ' + (err.message || err), 'error')
-                  }
-                }} />
-              </div>
-            </div>
-            <div>
-              <label className="font-label-md text-label-md text-on-surface block mb-1.5">Ketua Takmir</label>
-              <input name="ketua_takmir" defaultValue={profilMasjid?.ketua_takmir || ''} className="w-full px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md" />
-            </div>
-            <div>
-              <label className="font-label-md text-label-md text-on-surface block mb-1.5">Sekretaris</label>
-              <input name="sekretaris" defaultValue={profilMasjid?.sekretaris || ''} className="w-full px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md" />
-            </div>
-            <div>
-              <label className="font-label-md text-label-md text-on-surface block mb-1.5">Bendahara</label>
-              <input name="bendahara" defaultValue={profilMasjid?.bendahara || ''} className="w-full px-4 py-2.5 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md" />
-            </div>
-            <div className="md:col-span-2 flex justify-end">
-              <button type="submit" disabled={savingProfil} className="bg-primary text-on-primary hover:bg-primary-container transition-colors px-6 py-2.5 rounded-lg font-label-md font-semibold disabled:opacity-50">
-                {savingProfil ? 'Menyimpan...' : 'Simpan Identitas Masjid'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {currentTab === 'petugas' && (
-        <div className="space-y-4">
-          {petugasList.map((p) => (
-            <div
-              key={p.id}
-              className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-5 hover:bg-surface-container-low transition-colors duration-200"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-full bg-surface-container-highest overflow-hidden shrink-0 border-2 border-primary/10">
-                    {p.avatar_url ? (
-                      <img alt={p.nama} className="w-full h-full object-cover" src={p.avatar_url} />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-secondary font-h3">
-                        {p.nama.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)}
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <h4 className="font-h3 text-h3 text-on-surface">{p.nama}</h4>
-                    <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      <span className={`px-2 py-0.5 rounded-md font-label-sm text-[10px] ${petugasRoleBadgeClass[p.role] || 'bg-gray-100 text-gray-800'}`}>
-                        {petugasRoleLabel[p.role] || p.role}
-                      </span>
-                      <span className="text-outline text-label-sm font-label-sm">• {p.phone || '-'}</span>
-                    </div>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-                      Honor: {p.tipe_honor === 'per_hadir' ? formatCurrency(p.honor_per_hadir || 0) + '/hadir' : formatCurrency(p.honor_bulanan || 0) + '/bulan'}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 sm:ml-auto">
-                  <button
-                    onClick={() => openEdit(p)}
-                    className="p-2 text-on-surface-variant hover:bg-surface-container-high hover:text-primary rounded-lg transition-colors"
-                    title="Edit"
-                  >
-                    <span className="material-symbols-outlined text-[20px]">edit</span>
-                  </button>
-                  <button
-                    onClick={() => setDeletingPetugas(p)}
-                    className="p-2 text-on-surface-variant hover:bg-error-container hover:text-error rounded-lg transition-colors"
-                    title="Hapus"
-                  >
-                    <span className="material-symbols-outlined text-[20px]">delete</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-          {petugasList.length === 0 && (
-            <p className="text-center text-on-surface-variant py-8">Belum ada data petugas.</p>
-          )}
-        </div>
-      )}
-
-      {currentTab === 'pengguna' && (
-        <div className="space-y-4">
-          <div className="flex justify-end">
+          {currentTab === 'pengguna' && (
             <button
               onClick={() => setUserModalOpen(true)}
-              className="bg-primary text-on-primary hover:bg-primary-container transition-colors duration-200 px-5 py-2.5 rounded-lg font-label-md text-label-md flex items-center gap-2 shadow-sm hover:shadow-md"
+              className="inline-flex items-center gap-2 bg-primary-container text-on-primary hover:bg-primary transition-colors px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm"
             >
-              <span className="material-symbols-outlined">person_add</span>
+              <span className="material-symbols-outlined text-[20px]">person_add</span>
               Tambah Akun
             </button>
-          </div>
-          {users.map((user) => (
-            <div
-              key={user.id}
-              className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-6 hover:bg-surface-container-low transition-colors duration-200"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-full bg-surface-container-highest overflow-hidden shrink-0 border-2 border-primary/10 flex items-center justify-center text-secondary font-h3">
-                    {user.nama.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)}
-                  </div>
-                  <div>
-                    <h4 className="font-h3 text-h3 text-on-surface">{user.nama}</h4>
-                    <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      <span className={`px-2 py-0.5 rounded-full font-label-sm text-[10px] uppercase tracking-wider font-bold ${roleBadgeClass[user.role] || 'bg-gray-100 text-gray-800'}`}>
-                        {roleLabel[user.role] || user.role}
-                      </span>
-                      <span className="text-outline text-label-sm font-label-sm">• {user.phone || '-'}</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 sm:ml-auto">
-                  <select
-                    className="border border-outline-variant rounded-lg py-1.5 px-3 font-body-sm text-body-sm bg-white focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-                    value={user.role}
-                    onChange={(e) => handleRoleChange(user.id, e.target.value)}
-                  >
-                    {roles.map((role) => (
-                      <option key={role} value={role}>{roleLabel[role]}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-          ))}
-          {users.length === 0 && (
-            <p className="text-center text-on-surface-variant py-8">Belum ada data pengguna.</p>
           )}
         </div>
-      )}
+
+        {/* Summary Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Imam</p>
+            <p className="text-2xl font-bold text-on-surface mt-1">{petugasStats.imam}</p>
+          </div>
+          <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Muadzin</p>
+            <p className="text-2xl font-bold text-on-surface mt-1">{petugasStats.muadzin}</p>
+          </div>
+          <div className="bg-surface-container-lowest border border-amber-200/80 rounded-2xl p-4 shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wider text-amber-700">Relawan</p>
+            <p className="text-2xl font-bold text-amber-700 mt-1">{petugasStats.relawan}</p>
+          </div>
+          <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Akun Pengguna</p>
+            <p className="text-2xl font-bold text-primary mt-1">{users.length}</p>
+          </div>
+        </div>
+
+        {/* Segmented Tabs */}
+        <div className="overflow-x-auto hide-scrollbar">
+          <div className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-1.5 inline-flex gap-1 min-w-max">
+            {[
+              { id: 'identitas', label: 'Identitas Masjid', icon: 'account_balance' },
+              { id: 'petugas', label: `Petugas Ibadah (${petugasList.length})`, icon: 'group' },
+              { id: 'pengguna', label: `Pengguna Sistem (${users.length})`, icon: 'people' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setCurrentTab(tab.id)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
+                  currentTab === tab.id
+                    ? 'bg-primary-container text-on-primary shadow-sm'
+                    : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">{tab.icon}</span>
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Tab 1: Identitas Masjid */}
+        {currentTab === 'identitas' && (
+          <div className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-5 md:p-7 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 border-b border-outline-variant/50">
+              <div className="w-20 h-20 rounded-2xl border border-outline-variant/60 bg-white flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
+                {profilMasjid?.logo_url ? (
+                  <img src={profilMasjid.logo_url} alt="Logo Masjid" className="w-full h-full object-contain p-1.5" />
+                ) : (
+                  <span className="material-symbols-outlined text-4xl text-primary/40">mosque</span>
+                )}
+              </div>
+              <div>
+                <h2 className="font-semibold text-base text-on-surface">{profilMasjid?.nama_masjid || 'Identitas Masjid (Kop Surat)'}</h2>
+                <p className="text-xs text-on-surface-variant mt-0.5">
+                  Logo, nama, alamat, dan nama pengurus ini dipakai otomatis di halaman Login, Sidebar, dan seluruh laporan PDF.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveProfil} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="md:col-span-2">
+                  <label className="text-xs font-semibold text-on-surface block mb-1.5">Nama Masjid</label>
+                  <input name="nama_masjid" defaultValue={profilMasjid?.nama_masjid || ''} className="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm" required />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="text-xs font-semibold text-on-surface block mb-1.5">Alamat Lengkap</label>
+                  <textarea name="alamat" defaultValue={profilMasjid?.alamat || ''} rows="2" className="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"></textarea>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-on-surface block mb-1.5">Nomor Kontak</label>
+                  <input name="nomor_kontak" defaultValue={profilMasjid?.nomor_kontak || ''} className="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm" />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-on-surface block mb-1.5">Logo Masjid (URL / Upload)</label>
+                  <div className="flex gap-2">
+                    <input name="logo_url" id="logo_url" defaultValue={profilMasjid?.logo_url || ''} className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm" />
+                    <button type="button" onClick={() => document.getElementById('logo_file').click()} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-outline-variant hover:bg-surface-container-high transition-colors text-xs font-semibold shrink-0">
+                      <span className="material-symbols-outlined text-[16px]">upload</span>
+                      Upload
+                    </button>
+                    <input id="logo_file" type="file" accept="image/*" className="hidden" onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      try {
+                        const fileExt = file.name.split('.').pop() || 'png'
+                        const fileName = `${crypto.randomUUID()}.${fileExt}`
+                        const filePath = `logo/${fileName}`
+                        const { error: uploadError } = await supabase.storage.from('logo').upload(filePath, file)
+                        if (uploadError) throw uploadError
+                        const { data } = supabase.storage.from('logo').getPublicUrl(filePath)
+                        document.getElementById('logo_url').value = data.publicUrl
+                        addToast('Logo berhasil diunggah. Klik Simpan Identitas untuk menerapkan.', 'info')
+                      } catch (err) {
+                        addToast('Gagal upload logo: ' + (err.message || err), 'error')
+                      }
+                    }} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-5 border-t border-outline-variant/50 space-y-4">
+                <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2">
+                  <span className="material-symbols-outlined text-primary text-[18px]">draw</span>
+                  Pengurus (Tanda Tangan Laporan PDF)
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="text-xs font-semibold text-on-surface block mb-1.5">Ketua Takmir</label>
+                    <input name="ketua_takmir" defaultValue={profilMasjid?.ketua_takmir || ''} className="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-on-surface block mb-1.5">Sekretaris</label>
+                    <input name="sekretaris" defaultValue={profilMasjid?.sekretaris || ''} className="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-on-surface block mb-1.5">Bendahara</label>
+                    <input name="bendahara" defaultValue={profilMasjid?.bendahara || ''} className="w-full px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <button type="submit" disabled={savingProfil} className="inline-flex items-center gap-2 bg-primary-container text-on-primary hover:bg-primary transition-colors px-6 py-2.5 rounded-xl text-sm font-semibold shadow-sm disabled:opacity-50">
+                  <span className="material-symbols-outlined text-[18px]">save</span>
+                  {savingProfil ? 'Menyimpan...' : 'Simpan Identitas Masjid'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Tab 2: Daftar Petugas Ibadah */}
+        {currentTab === 'petugas' && (
+          <div className="space-y-4">
+            {/* Search & Role Filter Bar */}
+            <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 shadow-sm flex flex-col gap-3">
+              <div className="relative">
+                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">search</span>
+                <input
+                  type="text"
+                  value={petugasSearch}
+                  onChange={(e) => setPetugasSearch(e.target.value)}
+                  placeholder="Cari nama atau nomor HP petugas..."
+                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {['semua', ...petugasRoles].map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setPetugasRoleFilter(r)}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                      petugasRoleFilter === r
+                        ? 'bg-primary-container text-on-primary'
+                        : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high'
+                    }`}
+                  >
+                    {r === 'semua' ? `Semua (${petugasList.length})` : `${petugasRoleLabel[r]} (${petugasList.filter((p) => p.role === r).length})`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredPetugas.length === 0 ? (
+              <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-10 text-center shadow-sm">
+                <span className="material-symbols-outlined text-5xl text-on-surface-variant/50 mb-2">group_off</span>
+                <p className="text-sm text-on-surface-variant">Tidak ada petugas yang sesuai dengan filter.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                {filteredPetugas.map((p) => (
+                  <div
+                    key={p.id}
+                    className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-4 hover:shadow-md transition-all flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-12 h-12 rounded-full bg-surface-container-highest overflow-hidden shrink-0 border-2 border-primary/10">
+                        {p.avatar_url ? (
+                          <img alt={p.nama} className="w-full h-full object-cover" src={p.avatar_url} />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-secondary font-bold text-sm">
+                            {p.nama.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)}
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="font-semibold text-sm text-on-surface truncate">{p.nama}</h4>
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${petugasRoleBadgeClass[p.role] || 'bg-gray-100 text-gray-800'}`}>
+                            {petugasRoleLabel[p.role] || p.role}
+                          </span>
+                          <span className="text-xs text-on-surface-variant truncate">{p.phone || '-'}</span>
+                        </div>
+                        <p className="text-xs text-on-surface-variant mt-1">
+                          {p.role === 'relawan'
+                            ? 'Tanpa gaji pokok (hanya transport)'
+                            : `Honor: ${p.tipe_honor === 'per_hadir' ? formatCurrency(p.honor_per_hadir || 0) + '/hadir' : formatCurrency(p.honor_bulanan || 0) + '/bulan'}`}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => openEdit(p)}
+                        className="p-2 text-on-surface-variant hover:bg-surface-container-high hover:text-primary rounded-xl transition-colors"
+                        title="Edit"
+                      >
+                        <span className="material-symbols-outlined text-[20px]">edit</span>
+                      </button>
+                      <button
+                        onClick={() => setDeletingPetugas(p)}
+                        className="p-2 text-on-surface-variant hover:bg-error-container hover:text-error rounded-xl transition-colors"
+                        title="Hapus"
+                      >
+                        <span className="material-symbols-outlined text-[20px]">delete</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab 3: Daftar Pengguna Sistem */}
+        {currentTab === 'pengguna' && (
+          <div className="space-y-4">
+            {/* Search & Role Filter Bar */}
+            <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">search</span>
+                <input
+                  type="text"
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder="Cari nama, email, atau nomor HP pengguna..."
+                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"
+                />
+              </div>
+              <select
+                value={userRoleFilter}
+                onChange={(e) => setUserRoleFilter(e.target.value)}
+                className="px-3.5 py-2 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm font-medium text-on-surface"
+              >
+                <option value="semua">Semua Peran ({users.length})</option>
+                {roles.map((r) => (
+                  <option key={r} value={r}>
+                    {roleLabel[r]} ({users.filter((u) => u.role === r).length})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {filteredUsers.length === 0 ? (
+              <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-10 text-center shadow-sm">
+                <span className="material-symbols-outlined text-5xl text-on-surface-variant/50 mb-2">person_off</span>
+                <p className="text-sm text-on-surface-variant">Tidak ada akun pengguna yang sesuai dengan filter.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                {filteredUsers.map((user) => (
+                  <div
+                    key={user.id}
+                    className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-4 hover:shadow-md transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-11 h-11 rounded-full bg-surface-container-highest overflow-hidden shrink-0 border-2 border-primary/10 flex items-center justify-center text-secondary font-bold text-sm">
+                        {user.avatar_url ? (
+                          <img alt={user.nama} className="w-full h-full object-cover" src={user.avatar_url} />
+                        ) : (
+                          user.nama.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="font-semibold text-sm text-on-surface truncate">{user.nama}</h4>
+                        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wider font-bold ${roleBadgeClass[user.role] || 'bg-gray-100 text-gray-800'}`}>
+                            {roleLabel[user.role] || user.role}
+                          </span>
+                          <span className="text-xs text-on-surface-variant truncate">{user.email || user.phone || '-'}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <select
+                      className="border border-outline-variant rounded-xl py-1.5 px-3 text-xs font-semibold bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none shrink-0"
+                      value={user.role}
+                      onChange={(e) => handleRoleChange(user.id, e.target.value)}
+                    >
+                      {roles.map((role) => (
+                        <option key={role} value={role}>{roleLabel[role]}</option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+      </div>
 
       {/* Modals */}
       <PetugasModal
