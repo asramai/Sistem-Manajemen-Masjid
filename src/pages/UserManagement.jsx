@@ -616,13 +616,16 @@ export default function UserManagement() {
     const { data, error } = await supabase.functions.invoke('manage-user', { body: payload })
     if (error) {
       let msg = error.message
-      if (error.context) {
+      if (typeof error.context?.text === 'function') {
         const text = await error.context.text().catch(() => '')
         try {
           msg = JSON.parse(text)?.error || text || msg
         } catch {
           msg = text || msg
         }
+      }
+      if (msg?.toLowerCase().includes('failed to send a request')) {
+        msg = 'Edge Function manage-user belum di-deploy ke Supabase.'
       }
       throw new Error(msg || 'Gagal memproses permintaan')
     }
@@ -1155,7 +1158,7 @@ export default function UserManagement() {
                 {filteredUsers.map((user) => (
                   <div
                     key={user.id}
-                    className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-4 hover:shadow-md transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-4 hover:shadow-md transition-all flex flex-col gap-3"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div className="w-11 h-11 rounded-full bg-surface-container-highest overflow-hidden shrink-0 border-2 border-primary/10 flex items-center justify-center text-secondary font-bold text-sm">
@@ -1165,17 +1168,17 @@ export default function UserManagement() {
                           user.nama.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)
                         )}
                       </div>
-                      <div className="min-w-0">
-                        <h4 className="font-semibold text-sm text-on-surface truncate">{user.nama}</h4>
+                      <div className="min-w-0 flex-1">
+                        <h4 className="font-semibold text-sm text-on-surface truncate" title={user.nama}>{user.nama}</h4>
                         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wider font-bold ${roleBadgeClass[user.role] || 'bg-gray-100 text-gray-800'}`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wider font-bold shrink-0 ${roleBadgeClass[user.role] || 'bg-gray-100 text-gray-800'}`}>
                             {roleLabel[user.role] || user.role}
                           </span>
                           <span className="text-xs text-on-surface-variant truncate">{user.email || user.phone || '-'}</span>
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                    <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-outline-variant/40">
                       <select
                         className="border border-outline-variant rounded-xl py-1.5 px-2.5 text-xs font-semibold bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none disabled:opacity-60"
                         value={user.role}
@@ -1187,32 +1190,34 @@ export default function UserManagement() {
                           <option key={role} value={role}>{roleLabel[role]}</option>
                         ))}
                       </select>
-                      <button
-                        type="button"
-                        onClick={() => openEditUser(user)}
-                        className="p-2 text-on-surface-variant hover:bg-surface-container-high hover:text-primary rounded-xl transition-colors"
-                        title="Edit nama & no HP"
-                      >
-                        <span className="material-symbols-outlined text-[18px]">edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openResetPassword(user)}
-                        className="p-2 text-on-surface-variant hover:bg-amber-100 hover:text-amber-800 rounded-xl transition-colors"
-                        title="Reset password"
-                      >
-                        <span className="material-symbols-outlined text-[18px]">lock_reset</span>
-                      </button>
-                      {user.id !== profile?.id && (
+                      <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          onClick={() => setDeletingUser(user)}
-                          className="p-2 text-on-surface-variant hover:bg-error-container hover:text-error rounded-xl transition-colors"
-                          title="Hapus akun"
+                          onClick={() => openEditUser(user)}
+                          className="p-2 text-on-surface-variant hover:bg-surface-container-high hover:text-primary rounded-xl transition-colors"
+                          title="Edit nama & no HP"
                         >
-                          <span className="material-symbols-outlined text-[18px]">delete</span>
+                          <span className="material-symbols-outlined text-[18px]">edit</span>
                         </button>
-                      )}
+                        <button
+                          type="button"
+                          onClick={() => openResetPassword(user)}
+                          className="p-2 text-on-surface-variant hover:bg-amber-100 hover:text-amber-800 rounded-xl transition-colors"
+                          title="Reset password"
+                        >
+                          <span className="material-symbols-outlined text-[18px]">lock_reset</span>
+                        </button>
+                        {user.id !== profile?.id && (
+                          <button
+                            type="button"
+                            onClick={() => setDeletingUser(user)}
+                            className="p-2 text-on-surface-variant hover:bg-error-container hover:text-error rounded-xl transition-colors"
+                            title="Hapus akun"
+                          >
+                            <span className="material-symbols-outlined text-[18px]">delete</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
