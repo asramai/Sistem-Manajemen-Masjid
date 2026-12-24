@@ -1,6 +1,7 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { supabase } from '../lib/supabase'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -9,8 +10,33 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
+  const [mosque, setMosque] = useState(null)
   const navigate = useNavigate()
   const { signIn } = useAuth()
+
+  useEffect(() => {
+    let active = true
+    supabase
+      .from('profil_masjid')
+      .select('nama_masjid, logo_url')
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!active || !data) return
+        setMosque(data)
+        if (data.nama_masjid && data.nama_masjid !== 'Masjid ...') {
+          document.title = data.nama_masjid
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const logoSrc = mosque?.logo_url || '/icon.svg'
+  const mosqueName = mosque?.nama_masjid && mosque.nama_masjid !== 'Masjid ...'
+    ? mosque.nama_masjid
+    : 'Sistem Manajemen Masjid'
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -37,15 +63,18 @@ export default function LoginPage() {
     <div className="geometric-bg min-h-screen flex items-center justify-center p-md md:p-lg text-on-background font-body-md">
       <main className="w-full max-w-[420px] bg-surface-container-lowest rounded-xl p-lg md:p-xl shadow-[0_4px_12px_rgba(0,0,0,0.05)] border border-[#E0E0E0] flex flex-col items-center">
         <img
-          alt="Logo Masjid"
-          className="w-[104px] h-[104px] rounded-2xl shadow-sm mb-lg"
-          src="/icon.svg"
+          alt={mosqueName}
+          className="w-[104px] h-[104px] object-contain rounded-2xl mb-lg"
+          src={logoSrc}
+          onError={(e) => {
+            e.currentTarget.src = '/icon.svg'
+          }}
         />
         <h1 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-surface mb-xs text-center">
           Selamat Datang
         </h1>
         <p className="font-body-md text-body-md text-on-surface-variant mb-lg text-center">
-          Masjid Pohuwato Management System
+          {mosqueName}
         </p>
         {error && (
           <div className="w-full mb-4 p-3 rounded-lg bg-error-container text-on-error-container text-sm">
