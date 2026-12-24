@@ -243,7 +243,7 @@ function PetugasModal({ isOpen, petugas, onClose, onSuccess }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose}></div>
-      <div className="relative bg-surface-container-lowest rounded-xl shadow-xl border border-outline-variant w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div className="relative bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/60 w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="p-6 border-b border-outline-variant flex justify-between items-center">
           <h3 className="font-h3 text-h3 text-on-surface">{petugas ? 'Edit Petugas' : 'Tambah Petugas Baru'}</h3>
           <button onClick={onClose} className="p-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high rounded-lg transition-colors">
@@ -447,7 +447,7 @@ function DeleteConfirmModal({ isOpen, onClose, onConfirm, title, subtitle }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose}></div>
-      <div className="relative bg-surface-container-lowest rounded-xl shadow-xl border border-outline-variant w-full max-w-sm p-6">
+      <div className="relative bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/60 w-full max-w-sm p-6">
         <div className="flex flex-col items-center text-center gap-4">
           <div className="w-12 h-12 rounded-full bg-error-container flex items-center justify-center text-error">
             <span className="material-symbols-outlined text-[24px]">warning</span>
@@ -705,7 +705,7 @@ export default function UserManagement() {
       </div>
 
       {/* Tabs */}
-      <div className="bg-surface-container-lowest border border-outline-variant shadow-[0_1px_3px_0_rgba(0,0,0,0.05)] rounded-xl p-1.5 mb-6 inline-flex gap-1">
+      <div className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-1.5 mb-6 inline-flex gap-1">
         {[
           { id: 'identitas', label: 'Identitas Masjid', icon: 'account_balance' },
           { id: 'petugas', label: 'Daftar Petugas Ibadah', icon: 'group' },
@@ -728,7 +728,7 @@ export default function UserManagement() {
 
       {/* Tab Content */}
       {currentTab === 'identitas' && (
-        <div className="bg-surface-container-lowest border border-outline-variant shadow-[0_1px_3px_0_rgba(0,0,0,0.05)] rounded-xl p-6">
+        <div className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-6">
           <h3 className="font-h3 text-h3 text-on-surface mb-6">Identitas Masjid (Kop Surat)</h3>
           <form onSubmit={handleSaveProfil} className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="md:col-span-2">
@@ -793,7 +793,7 @@ export default function UserManagement() {
           {petugasList.map((p) => (
             <div
               key={p.id}
-              className="bg-surface-container-lowest border border-outline-variant shadow-[0_1px_3px_0_rgba(0,0,0,0.05)] rounded-xl p-5 hover:bg-surface-container-low transition-colors duration-200"
+              className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-5 hover:bg-surface-container-low transition-colors duration-200"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
@@ -858,7 +858,7 @@ export default function UserManagement() {
           {users.map((user) => (
             <div
               key={user.id}
-              className="bg-surface-container-lowest border border-outline-variant shadow-[0_1px_3px_0_rgba(0,0,0,0.05)] rounded-xl p-6 hover:bg-surface-container-low transition-colors duration-200"
+              className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-6 hover:bg-surface-container-low transition-colors duration-200"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
@@ -917,7 +917,7 @@ export default function UserManagement() {
       {userModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setUserModalOpen(false)}></div>
-          <div className="relative bg-surface-container-lowest rounded-xl shadow-xl border border-outline-variant w-full max-w-lg">
+          <div className="relative bg-surface-container-lowest rounded-2xl shadow-xl border border-outline-variant/60 w-full max-w-lg">
             <div className="p-6 border-b border-outline-variant flex justify-between items-center">
               <h3 className="font-h3 text-h3 text-on-surface">Tambah Akun Baru</h3>
               <button onClick={() => setUserModalOpen(false)} className="p-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high rounded-lg transition-colors">

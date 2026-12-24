@@ -20,7 +20,7 @@ function formatCurrency(value) {
 
 function StatCard({ label, value, icon, color, trend }) {
   return (
-    <div className="bg-surface rounded-xl p-6 border border-outline-variant shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow">
+    <div className="bg-surface-container-lowest rounded-2xl p-5 border border-outline-variant/60 shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow">
       <div className={`absolute -right-4 -top-4 w-24 h-24 ${color} rounded-full blur-xl group-hover:opacity-80 transition-opacity`}></div>
       <div className="flex items-center gap-3 mb-4">
         <div className={`w-10 h-10 rounded-full ${color} flex items-center justify-center`}>
@@ -50,7 +50,7 @@ function RosterTable({ roster }) {
   }
 
   return (
-    <div className="bg-surface rounded-xl border border-outline-variant shadow-sm overflow-hidden">
+    <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/60 shadow-sm overflow-hidden">
       <div className="overflow-x-auto no-scrollbar">
         <table className="w-full text-left border-collapse min-w-[900px]">
           <thead>
@@ -415,7 +415,7 @@ export default function LaporanGaji() {
 
       {/* Search and Filter Bar */}
       {canViewAll && (
-        <div className="flex flex-col gap-4 bg-surface rounded-xl p-4 border border-outline-variant shadow-sm">
+        <div className="flex flex-col gap-4 bg-surface-container-lowest rounded-2xl p-4 md:p-5 border border-outline-variant/60 shadow-sm">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div className="relative w-full sm:w-96">
               <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" style={{ fontSize: '20px' }}>

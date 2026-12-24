@@ -450,7 +450,7 @@ export default function AttendancePage() {
       </div>
 
       {/* Assignment Card */}
-      <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant overflow-hidden">
+      <div className="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/60 overflow-hidden">
         <div className="p-4 md:p-6 border-b border-outline-variant bg-surface-bright flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
           <h3 className="font-h3 text-h3 text-on-surface text-left">Penugasan Petugas - {selectedPrayer}</h3>
           <span className="bg-secondary-container/30 text-on-secondary-container px-3 py-1 rounded-md font-label-sm text-label-sm border border-secondary-container/50 self-start sm:self-auto">
@@ -570,7 +570,7 @@ export default function AttendancePage() {
       </div>
 
       {pendingPresensi.length > 0 && (
-        <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant overflow-hidden">
+        <div className="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/60 overflow-hidden">
           <div className="p-4 md:p-6 border-b border-outline-variant bg-surface-bright">
             <h3 className="font-h3 text-h3 text-on-surface">Menunggu Validasi</h3>
             <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">Presensi mandiri dari petugas yang perlu disetujui.</p>
@@ -626,7 +626,7 @@ export default function AttendancePage() {
       )}
 
       {savedPresensi.length > 0 && (
-        <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant overflow-hidden">
+        <div className="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/60 overflow-hidden">
           <div className="p-4 md:p-6 border-b border-outline-variant bg-surface-bright">
             <h3 className="font-h3 text-h3 text-on-surface">Data Presensi Tersimpan</h3>
             {presensiWarning && (

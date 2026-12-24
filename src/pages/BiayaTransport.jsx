@@ -93,69 +93,88 @@ export default function BiayaTransport() {
   }
 
   return (
-    <div className="max-w-container-max mx-auto px-margin-mobile md:px-gutter pt-8 pb-12">
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-4">
-        <div>
-          <h1 className="font-h1 text-h1 text-on-surface mb-2">Biaya Pengganti Transport</h1>
-          <p className="font-body-md text-body-md text-on-surface-variant">Kelola nominal biaya transport per role per sholat.</p>
+    <div className="ambient-bg flex-grow min-h-full">
+      <div className="max-w-container-max mx-auto px-4 md:px-gutter pt-6 md:pt-8 pb-12 space-y-6">
+        {/* Page Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+          <div>
+            <h1 className="font-h1 text-h1 text-on-surface mb-1">Biaya Pengganti Transport</h1>
+            <p className="font-body-sm text-body-sm text-on-surface-variant">Kelola nominal biaya transport per peran untuk setiap waktu sholat.</p>
+          </div>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="inline-flex items-center gap-2 bg-primary-container text-on-primary hover:bg-primary transition-colors px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm disabled:opacity-50"
+          >
+            <span className="material-symbols-outlined text-[20px]">save</span>
+            {saving ? 'Menyimpan...' : 'Simpan Semua'}
+          </button>
         </div>
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="bg-primary text-on-primary hover:bg-primary-container transition-colors duration-200 px-6 py-3 rounded-xl font-label-md text-label-md flex items-center gap-2 shadow-sm hover:shadow-md disabled:opacity-50"
-        >
-          <span className="material-symbols-outlined">save</span>
-          {saving ? 'Menyimpan...' : 'Simpan Semua'}
-        </button>
-      </div>
 
-      {/* Info Card */}
-      <div className="bg-surface-container-lowest border border-outline-variant shadow-[0_1px_3px_0_rgba(0,0,0,0.05)] rounded-xl p-6 mb-6">
-        <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
+        {/* Info Card */}
+        <div className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-5 flex items-start gap-4">
+          <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
             <span className="material-symbols-outlined">info</span>
           </div>
           <div>
-            <h3 className="font-h3 text-h3 text-on-surface mb-1">Informasi Biaya Transport</h3>
-            <p className="font-body-sm text-body-sm text-on-surface-variant">
-              Biaya transport akan dihitung setiap kali petugas melakukan presensi hadir berdasarkan role yang dilaksanakan (Imam atau Muadzin). 
-              Total biaya transport akan terakumulasi dan ditambahkan dengan gaji pokok di akhir bulan.
+            <h2 className="font-semibold text-sm text-on-surface mb-0.5">Informasi Biaya Transport</h2>
+            <p className="text-xs text-on-surface-variant leading-relaxed">
+              Biaya transport dihitung setiap kali petugas tercatat hadir sesuai perannya (Imam atau Muadzin), lalu diakumulasi otomatis dengan gaji pokok pada laporan bulanan.
             </p>
           </div>
         </div>
-      </div>
 
-      {/* Table */}
-      <div className="bg-surface-container-lowest border border-outline-variant shadow-[0_1px_3px_0_rgba(0,0,0,0.05)] rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-surface-bright border-b border-outline-variant">
-                <th className="p-4 font-semibold font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Waktu Sholat</th>
-                <th className="p-4 font-semibold font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider text-center">Imam</th>
-                <th className="p-4 font-semibold font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider text-center">Muadzin</th>
-              </tr>
-            </thead>
-            <tbody className="font-body-sm text-body-sm text-on-surface divide-y divide-outline-variant">
-              {prayers.map((sholat) => (
-                <tr key={sholat} className="hover:bg-surface-container-low transition-colors">
-                  <td className="p-4 font-medium text-on-surface">{sholat}</td>
-                  {roles.map((peran) => (
-                    <td key={peran} className="p-4 text-center">
-                      <input
-                        className="w-32 text-right px-3 py-2 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
-                        min="0"
-                        type="number"
-                        value={biayaMap[sholat]?.[peran] || 0}
-                        onChange={(e) => handleNominalChange(sholat, peran, e.target.value)}
-                      />
-                    </td>
-                  ))}
+        {/* Table */}
+        <div className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-surface-bright border-b border-outline-variant/60">
+                  <th className="px-5 py-3.5 font-semibold text-xs text-on-surface-variant uppercase tracking-wider">Waktu Sholat</th>
+                  <th className="px-5 py-3.5 font-semibold text-xs text-on-surface-variant uppercase tracking-wider text-center">Imam (Rp)</th>
+                  <th className="px-5 py-3.5 font-semibold text-xs text-on-surface-variant uppercase tracking-wider text-center">Muadzin (Rp)</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="text-sm text-on-surface divide-y divide-outline-variant/40">
+                {prayers.map((sholat) => {
+                  const iconMap = {
+                    Subuh: 'wb_twilight',
+                    Dzuhur: 'wb_sunny',
+                    Ashar: 'sunny',
+                    Maghrib: 'nights_stay',
+                    Isya: 'dark_mode',
+                    Jumat: 'mosque',
+                  }
+                  return (
+                    <tr key={sholat} className="hover:bg-surface-container-low/60 transition-colors">
+                      <td className="px-5 py-3.5 font-semibold text-on-surface">
+                        <span className="inline-flex items-center gap-2.5">
+                          <span className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                            <span className="material-symbols-outlined text-[18px]">{iconMap[sholat] || 'schedule'}</span>
+                          </span>
+                          {sholat}
+                        </span>
+                      </td>
+                      {roles.map((peran) => (
+                        <td key={peran} className="px-5 py-3.5 text-center">
+                          <div className="inline-flex items-center rounded-xl border border-outline-variant bg-surface-bright focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden transition-all">
+                            <span className="px-2.5 text-xs font-semibold text-on-surface-variant border-r border-outline-variant/50 bg-surface-container-low py-2">Rp</span>
+                            <input
+                              className="w-28 text-right px-3 py-2 bg-transparent outline-none text-sm font-semibold tabular-nums"
+                              min="0"
+                              type="number"
+                              value={biayaMap[sholat]?.[peran] || 0}
+                              onChange={(e) => handleNominalChange(sholat, peran, e.target.value)}
+                            />
+                          </div>
+                        </td>
+                      ))}
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>

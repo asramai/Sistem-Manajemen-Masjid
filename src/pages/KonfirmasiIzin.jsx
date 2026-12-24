@@ -2,9 +2,19 @@ import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { supabase } from '../lib/supabase'
-import { getLocalToday, getMonthRange } from '../utils/date'
+import { getLocalToday, getMonthRange, parseLocalDate, getYearOptions } from '../utils/date'
 
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+const PRAYER_OPTIONS = ['Subuh', 'Dzuhur', 'Ashar', 'Maghrib', 'Isya', 'Jumat']
+
+const PRAYER_ICONS = {
+  Subuh: 'wb_twilight',
+  Dzuhur: 'wb_sunny',
+  Jumat: 'mosque',
+  Ashar: 'sunny',
+  Maghrib: 'nights_stay',
+  Isya: 'dark_mode',
+}
 
 const statusStyles = {
   pending: 'bg-amber-100 text-amber-700 border border-amber-200',
@@ -277,337 +287,386 @@ export default function KonfirmasiIzin() {
     }
   }
 
-  const currentYear = new Date().getFullYear()
-  const years = useMemo(() => {
-    const startYear = currentYear - 2
-    const endYear = currentYear + 1
-    return Array.from({ length: endYear - startYear + 1 }, (_, i) => startYear + i)
-  }, [currentYear])
+  const years = useMemo(() => getYearOptions(), [])
 
   return (
-    <div className="max-w-container-max mx-auto px-margin-mobile md:px-gutter pt-8 pb-12">
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-6 gap-4">
-        <div>
-          <h1 className="font-h1 text-h1 text-on-surface mb-2">Izin</h1>
-          <p className="font-body-md text-body-md text-on-surface-variant">
-            {isAdmin ? 'Kelola pengajuan dan riwayat izin petugas.' : 'Ajukan izin tidak hadir dan pantau riwayat izin Anda.'}
-          </p>
+    <div className="ambient-bg flex-grow min-h-full">
+      <div className="max-w-container-max mx-auto px-4 md:px-gutter pt-6 md:pt-8 pb-12 space-y-6">
+        {/* Page Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+          <div>
+            <h1 className="font-h1 text-h1 text-on-surface mb-1">Izin</h1>
+            <p className="font-body-sm text-body-sm text-on-surface-variant">
+              {isAdmin ? 'Validasi pengajuan dan pantau riwayat izin petugas.' : 'Ajukan izin tidak hadir dan pantau status pengajuan Anda.'}
+            </p>
+          </div>
+          {!isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('pengajuan')
+                setShowForm((prev) => !prev)
+              }}
+              className="inline-flex items-center gap-2 bg-primary-container text-on-primary hover:bg-primary transition-colors px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm"
+            >
+              <span className="material-symbols-outlined text-[20px]">{showForm ? 'close' : 'add'}</span>
+              {showForm ? 'Tutup Form' : 'Ajukan Izin'}
+            </button>
+          )}
         </div>
-        {!isAdmin && (
-          <button
-            onClick={() => setShowForm(!showForm)}
-            className="bg-primary text-on-primary hover:bg-primary-container transition-colors duration-200 px-6 py-3 rounded-xl font-label-md text-label-md flex items-center gap-2 shadow-sm"
-          >
-            <span className="material-symbols-outlined">add</span>
-            {showForm ? 'Batal' : 'Kirim Izin'}
-          </button>
-        )}
-      </div>
 
-      {/* Tabs */}
-      <div className="flex overflow-x-auto hide-scrollbar gap-2 pb-2 mb-6">
-        {isAdmin ? (
-          <>
-            <button
-              onClick={() => setActiveTab('validasi')}
-              className={`px-6 py-2 rounded-full font-label-md text-label-md whitespace-nowrap transition-colors ${
-                activeTab === 'validasi'
-                  ? 'bg-primary-container text-white'
-                  : 'bg-surface-container border border-outline-variant text-on-surface-variant hover:bg-surface-container-high'
-              }`}
-            >
-              Validasi Izin
-            </button>
-            <button
-              onClick={() => setActiveTab('riwayat')}
-              className={`px-6 py-2 rounded-full font-label-md text-label-md whitespace-nowrap transition-colors ${
-                activeTab === 'riwayat'
-                  ? 'bg-primary-container text-white'
-                  : 'bg-surface-container border border-outline-variant text-on-surface-variant hover:bg-surface-container-high'
-              }`}
-            >
-              Riwayat Izin
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              onClick={() => setActiveTab('pengajuan')}
-              className={`px-6 py-2 rounded-full font-label-md text-label-md whitespace-nowrap transition-colors ${
-                activeTab === 'pengajuan'
-                  ? 'bg-primary-container text-white'
-                  : 'bg-surface-container border border-outline-variant text-on-surface-variant hover:bg-surface-container-high'
-              }`}
-            >
-              Pengajuan Izin
-            </button>
-            <button
-              onClick={() => setActiveTab('riwayat')}
-              className={`px-6 py-2 rounded-full font-label-md text-label-md whitespace-nowrap transition-colors ${
-                activeTab === 'riwayat'
-                  ? 'bg-primary-container text-white'
-                  : 'bg-surface-container border border-outline-variant text-on-surface-variant hover:bg-surface-container-high'
-              }`}
-            >
-              Riwayat Izin
-            </button>
-          </>
-        )}
-      </div>
+        {/* Segmented Tabs + Riwayat Filter */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="inline-flex bg-surface-container-lowest border border-outline-variant/60 p-1 rounded-xl shadow-sm self-start">
+            {isAdmin ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('validasi')}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                    activeTab === 'validasi'
+                      ? 'bg-primary-container text-on-primary shadow-sm'
+                      : 'text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[16px]">pending_actions</span>
+                  Validasi Izin
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('riwayat')}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                    activeTab === 'riwayat'
+                      ? 'bg-primary-container text-on-primary shadow-sm'
+                      : 'text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[16px]">history</span>
+                  Riwayat Izin
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('pengajuan')}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                    activeTab === 'pengajuan'
+                      ? 'bg-primary-container text-on-primary shadow-sm'
+                      : 'text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[16px]">edit_note</span>
+                  Pengajuan Izin
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('riwayat')}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                    activeTab === 'riwayat'
+                      ? 'bg-primary-container text-on-primary shadow-sm'
+                      : 'text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[16px]">history</span>
+                  Riwayat Izin
+                </button>
+              </>
+            )}
+          </div>
 
-      {/* Form for Petugas */}
-      {!isAdmin && showForm && activeTab === 'pengajuan' && (
-        <div className="bg-surface-container-lowest border border-outline-variant shadow-[0_1px_3px_0_rgba(0,0,0,0.05)] rounded-xl p-6 mb-6">
-          <h3 className="font-h3 text-h3 text-on-surface mb-4">Form Konfirmasi Izin</h3>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="flex flex-col gap-xs">
-              <label className="font-label-md text-label-md text-on-surface" htmlFor="tanggal">Tanggal</label>
-              <input
-                className="w-full px-4 py-2 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
-                id="tanggal"
-                type="date"
-                value={form.tanggal}
-                onChange={(e) => setForm((prev) => ({ ...prev, tanggal: e.target.value }))}
-                required
-              />
-            </div>
-
-            <div className="flex flex-col gap-xs">
-              <label className="font-label-md text-label-md text-on-surface" htmlFor="nama_sholat">Waktu Sholat</label>
+          {activeTab === 'riwayat' && (
+            <div className="flex items-center gap-2.5 flex-wrap">
               <select
-                className="w-full px-4 py-2 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
-                id="nama_sholat"
-                value={form.nama_sholat}
-                onChange={(e) => setForm((prev) => ({ ...prev, nama_sholat: e.target.value }))}
+                className="px-3.5 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm font-medium text-on-surface shadow-sm"
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(Number(e.target.value))}
               >
-                {['Subuh', 'Dzuhur', 'Ashar', 'Maghrib', 'Isya'].map((sholat) => (
-                  <option key={sholat} value={sholat}>{sholat}</option>
+                {MONTHS.map((month, index) => (
+                  <option key={month} value={index}>{month}</option>
+                ))}
+              </select>
+              <select
+                className="px-3.5 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm font-medium text-on-surface shadow-sm"
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(Number(e.target.value))}
+              >
+                {years.map((year) => (
+                  <option key={year} value={year}>{year}</option>
                 ))}
               </select>
             </div>
+          )}
+        </div>
 
-            <div className="flex flex-col gap-xs">
-              <label className="font-label-md text-label-md text-on-surface" htmlFor="alasan">Alasan Izin</label>
-              <textarea
-                className="w-full px-4 py-2 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-md text-body-md"
-                id="alasan"
-                rows="3"
-                placeholder="Jelaskan alasan izin..."
-                value={form.alasan}
-                onChange={(e) => setForm((prev) => ({ ...prev, alasan: e.target.value }))}
-                required
-              />
-            </div>
+        {/* Form for Petugas */}
+        {!isAdmin && showForm && activeTab === 'pengajuan' && (
+          <section className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-5 md:p-6">
+            <h2 className="font-semibold text-base text-on-surface mb-4 flex items-center gap-2">
+              <span className="material-symbols-outlined text-primary text-[20px]">event_busy</span>
+              Form Pengajuan Izin
+            </h2>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-on-surface" htmlFor="tanggal">Tanggal</label>
+                  <input
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"
+                    id="tanggal"
+                    type="date"
+                    value={form.tanggal}
+                    onChange={(e) => setForm((prev) => ({ ...prev, tanggal: e.target.value }))}
+                    required
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-on-surface" htmlFor="nama_sholat">Waktu Sholat</label>
+                  <select
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"
+                    id="nama_sholat"
+                    value={form.nama_sholat}
+                    onChange={(e) => setForm((prev) => ({ ...prev, nama_sholat: e.target.value }))}
+                  >
+                    {PRAYER_OPTIONS.map((sholat) => (
+                      <option key={sholat} value={sholat}>{sholat}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
-            <div className="flex flex-col gap-xs">
-              <label className="font-label-md text-label-md text-on-surface">Bukti (Opsional)</label>
-              <div className="flex items-center gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-on-surface" htmlFor="alasan">Alasan Izin</label>
+                <textarea
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"
+                  id="alasan"
+                  rows="3"
+                  placeholder="Jelaskan alasan izin dengan singkat..."
+                  value={form.alasan}
+                  onChange={(e) => setForm((prev) => ({ ...prev, alasan: e.target.value }))}
+                  required
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-on-surface">Bukti Pendukung (Opsional)</label>
+                <div className="flex items-center gap-3 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => fileRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-outline-variant text-sm font-medium text-on-surface-variant hover:bg-surface-container-high transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">upload_file</span>
+                    {uploading ? 'Mengupload...' : 'Upload Foto Bukti'}
+                  </button>
+                  <input
+                    ref={fileRef}
+                    className="hidden"
+                    accept="image/*"
+                    onChange={handleFileChange}
+                    type="file"
+                  />
+                  {form.bukti_url && (
+                    <a
+                      href={form.bukti_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-primary text-xs font-semibold hover:underline"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">image</span>
+                      Lihat Bukti
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2.5 pt-4 border-t border-outline-variant/60">
                 <button
                   type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="px-4 py-2 rounded-lg border border-outline-variant text-on-surface-variant hover:bg-surface-container-high transition-colors font-body-md"
+                  onClick={() => setShowForm(false)}
+                  className="px-4 py-2 rounded-xl border border-outline-variant text-sm font-medium text-on-surface-variant hover:bg-surface-container-high transition-colors"
                 >
-                  {uploading ? 'Mengupload...' : 'Upload Bukti'}
+                  Batal
                 </button>
-                <input
-                  ref={fileRef}
-                  className="hidden"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                  type="file"
-                />
-                {form.bukti_url && (
-                  <a href={form.bukti_url} target="_blank" rel="noopener noreferrer" className="text-primary text-sm underline">
-                    Lihat Bukti
-                  </a>
-                )}
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-primary-container text-on-primary hover:bg-primary transition-colors text-sm font-semibold shadow-sm disabled:opacity-60"
+                >
+                  <span className="material-symbols-outlined text-[18px]">send</span>
+                  {saving ? 'Mengirim...' : 'Kirim Pengajuan'}
+                </button>
               </div>
-            </div>
+            </form>
+          </section>
+        )}
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-outline-variant">
-              <button
-                type="button"
-                onClick={() => setShowForm(false)}
-                className="px-4 py-2 rounded-lg border border-outline-variant text-on-surface-variant hover:bg-surface-container-high transition-colors font-body-md"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-6 py-2 rounded-lg bg-primary text-on-primary hover:bg-primary-container transition-colors font-label-md font-semibold disabled:opacity-50"
-              >
-                {saving ? 'Mengirim...' : 'Kirim Konfirmasi'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Filter for Riwayat */}
-      {activeTab === 'riwayat' && (
-        <div className="flex items-center gap-3 mb-6">
-          <div className="relative inline-block text-left">
-            <select
-              className="block w-full pl-4 pr-10 py-2 text-base border-outline-variant focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-lg glass-card text-on-surface font-label-md cursor-pointer appearance-none"
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(Number(e.target.value))}
-            >
-              {MONTHS.map((month, index) => (
-                <option key={month} value={index}>{month}</option>
-              ))}
-            </select>
-            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-on-surface-variant">
-              <span className="material-symbols-outlined text-xl">expand_more</span>
-            </div>
-          </div>
-          <div className="relative inline-block text-left">
-            <select
-              className="block w-full pl-4 pr-10 py-2 text-base border-outline-variant focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-lg glass-card text-on-surface font-label-md cursor-pointer appearance-none"
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(Number(e.target.value))}
-            >
-              {years.map((year) => (
-                <option key={year} value={year}>{year}</option>
-              ))}
-            </select>
-            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-on-surface-variant">
-              <span className="material-symbols-outlined text-xl">expand_more</span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Izin List */}
-      <div className="bg-surface-container-lowest border border-outline-variant shadow-[0_1px_3px_0_rgba(0,0,0,0.05)] rounded-xl overflow-hidden">
+        {/* Izin List */}
         {loading ? (
-          <div className="p-8 text-center">
-            <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-12 flex items-center justify-center shadow-sm">
+            <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
           </div>
         ) : izinList.length === 0 ? (
-          <div className="p-8 text-center">
-            <span className="material-symbols-outlined text-4xl text-on-surface-variant mb-4">check_circle</span>
-            <p className="font-body-md text-body-md text-on-surface-variant">
-              {activeTab === 'validasi' ? 'Tidak ada pengajuan izin yang menunggu validasi.' : activeTab === 'pengajuan' ? 'Belum ada pengajuan izin.' : 'Belum ada riwayat izin untuk bulan ini.'}
+          <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl p-10 text-center shadow-sm">
+            <span className="material-symbols-outlined text-5xl text-emerald-600/70 mb-3">task_alt</span>
+            <p className="text-sm text-on-surface-variant">
+              {activeTab === 'validasi'
+                ? 'Semua pengajuan izin sudah diproses. Tidak ada yang menunggu validasi.'
+                : activeTab === 'pengajuan'
+                  ? 'Belum ada pengajuan izin yang aktif.'
+                  : 'Belum ada riwayat izin yang disetujui pada bulan ini.'}
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-outline-variant">
+          <div className="space-y-3.5">
             {izinList.map((izin) => {
-              const date = new Date(izin.tanggal)
-              const day = date.getDate()
-              const month = date.toLocaleString('id-ID', { month: 'short' })
+              const dateObj = parseLocalDate(izin.tanggal)
+              const dayNum = dateObj.getDate()
+              const monthShort = dateObj.toLocaleString('id-ID', { month: 'short' })
+              const dayName = dateObj.toLocaleString('id-ID', { weekday: 'long' })
+              const pengaju = isAdmin && izin.petugas_id ? petugasMap[izin.petugas_id] : null
 
               return (
-                <div key={izin.id} className="p-4 hover:bg-surface-container-low transition-colors">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-lg bg-surface-container-high flex flex-col items-center justify-center text-primary">
-                        <span className="font-bold text-lg leading-none">{day}</span>
-                        <span className="text-[10px] uppercase font-semibold">{month}</span>
+                <article
+                  key={izin.id}
+                  className="bg-surface-container-lowest border border-outline-variant/60 rounded-2xl shadow-sm p-4 md:p-5 space-y-3 hover:shadow-md transition-shadow"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3.5 min-w-0">
+                      <div className="w-12 h-12 rounded-xl bg-surface-container-high text-primary flex flex-col items-center justify-center shrink-0">
+                        <span className="font-bold text-lg leading-none">{dayNum}</span>
+                        <span className="text-[10px] uppercase font-semibold tracking-wider mt-0.5">{monthShort}</span>
                       </div>
-                      <div>
-                        <p className="font-body-md font-semibold text-on-surface">{izin.nama_sholat}</p>
-                        <p className="font-body-sm text-body-sm text-on-surface-variant">{izin.alasan}</p>
-                        {izin.bukti_url && (
-                          <a href={izin.bukti_url} target="_blank" rel="noopener noreferrer" className="text-primary text-sm underline mt-1 inline-block">
-                            Lihat Bukti
-                          </a>
-                        )}
-                        {isAdmin && izin.petugas_id && petugasMap[izin.petugas_id] && (
-                          <p className="text-xs text-on-surface-variant mt-1">
-                            <span className="font-semibold">Pengaju:</span> {petugasMap[izin.petugas_id].nama} <span className="text-[10px] uppercase font-semibold text-primary">({petugasMap[izin.petugas_id].role})</span>
-                          </p>
-                        )}
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="inline-flex items-center gap-1 font-semibold text-sm text-on-surface">
+                            <span className="material-symbols-outlined text-[16px] text-primary">
+                              {PRAYER_ICONS[izin.nama_sholat] || 'schedule'}
+                            </span>
+                            {izin.nama_sholat}
+                          </span>
+                          <span className="text-xs text-on-surface-variant">• {dayName}, {dayNum} {MONTHS[dateObj.getMonth()]} {dateObj.getFullYear()}</span>
+                        </div>
+                        <p className="text-sm text-on-surface/90 leading-relaxed">{izin.alasan}</p>
+                        <div className="flex items-center gap-3 flex-wrap pt-0.5">
+                          {pengaju && (
+                            <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant">
+                              <span className="material-symbols-outlined text-[14px]">person</span>
+                              <strong className="text-on-surface">{pengaju.nama}</strong>
+                              <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-bold uppercase">{pengaju.role}</span>
+                            </span>
+                          )}
+                          {izin.bukti_url && (
+                            <a
+                              href={izin.bukti_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                            >
+                              <span className="material-symbols-outlined text-[15px]">attach_file</span>
+                              Lihat Bukti
+                            </a>
+                          )}
+                        </div>
                       </div>
                     </div>
-                    <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${statusStyles[izin.status] || statusStyles['pending']}`}>
+
+                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${statusStyles[izin.status] || statusStyles.pending}`}>
                       {statusLabels[izin.status] || izin.status}
                     </span>
                   </div>
+
                   {izin.catatan && (
-                    <div className="mt-2 ml-16 p-2 bg-surface-container-high rounded-lg">
-                      <p className="text-sm text-on-surface-variant">
-                        <strong>Catatan Admin:</strong> {izin.catatan}
-                      </p>
+                    <div className="p-3 bg-surface-container-low rounded-xl border border-outline-variant/40 text-xs text-on-surface-variant flex items-start gap-2">
+                      <span className="material-symbols-outlined text-[16px] text-primary shrink-0 mt-0.5">chat</span>
+                      <p><strong className="text-on-surface">Catatan Admin:</strong> {izin.catatan}</p>
                     </div>
                   )}
+
                   {(activeTab === 'validasi' || activeTab === 'riwayat') && isAdmin && izin.status === 'pending' && (
-                    <div className="mt-3 ml-16 space-y-2">
+                    <div className="pt-3 border-t border-outline-variant/40 space-y-2.5">
                       {editingId === izin.id ? (
-                        <>
-                          <div className="grid grid-cols-1 gap-2">
+                        <div className="space-y-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <input
                               type="date"
                               value={editForm.tanggal}
                               onChange={(e) => setEditForm((prev) => ({ ...prev, tanggal: e.target.value }))}
-                              className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-sm text-body-sm"
+                              className="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"
                             />
                             <select
                               value={editForm.nama_sholat}
                               onChange={(e) => setEditForm((prev) => ({ ...prev, nama_sholat: e.target.value }))}
-                              className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-sm text-body-sm"
+                              className="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"
                             >
-                              {['Subuh', 'Dzuhur', 'Ashar', 'Maghrib', 'Isya'].map((sholat) => (
+                              {PRAYER_OPTIONS.map((sholat) => (
                                 <option key={sholat} value={sholat}>{sholat}</option>
                               ))}
                             </select>
-                            <textarea
-                              value={editForm.alasan}
-                              onChange={(e) => setEditForm((prev) => ({ ...prev, alasan: e.target.value }))}
-                              rows="2"
-                              className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-sm text-body-sm"
-                            />
                           </div>
+                          <textarea
+                            value={editForm.alasan}
+                            onChange={(e) => setEditForm((prev) => ({ ...prev, alasan: e.target.value }))}
+                            rows="2"
+                            className="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"
+                          />
                           <div className="flex gap-2">
                             <button
+                              type="button"
                               onClick={handleSaveEdit}
-                              className="px-3 py-1.5 rounded-lg bg-green-600 text-white text-xs font-semibold hover:bg-green-700 transition-colors"
+                              className="px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors"
                             >
                               Simpan
                             </button>
                             <button
+                              type="button"
                               onClick={handleCancelEdit}
-                              className="px-3 py-1.5 rounded-lg bg-gray-500 text-white text-xs font-semibold hover:bg-gray-600 transition-colors"
+                              className="px-4 py-1.5 rounded-xl bg-surface-container-high text-on-surface-variant text-xs font-semibold hover:bg-surface-container-highest transition-colors"
                             >
                               Batal
                             </button>
                           </div>
-                        </>
+                        </div>
                       ) : (
                         <>
                           <input
                             type="text"
-                            placeholder="Tambahkan catatan..."
+                            placeholder="Tambahkan catatan (wajib bila dikembalikan / ditolak)..."
                             value={actionNotes[izin.id] || ''}
                             onChange={(e) => setActionNotes((prev) => ({ ...prev, [izin.id]: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-lg border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all font-body-sm text-body-sm"
+                            className="w-full px-3.5 py-2 rounded-xl border border-outline-variant bg-surface-bright focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm"
                           />
-                          <div className="flex gap-2">
+                          <div className="flex flex-wrap gap-2">
                             <button
+                              type="button"
                               onClick={() => handleApprove(izin)}
-                              className="px-3 py-1.5 rounded-lg bg-green-600 text-white text-xs font-semibold hover:bg-green-700 transition-colors"
+                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors"
                             >
+                              <span className="material-symbols-outlined text-[15px]">check</span>
                               Setujui
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleReturn(izin)}
-                              className="px-3 py-1.5 rounded-lg bg-orange-600 text-white text-xs font-semibold hover:bg-orange-700 transition-colors"
+                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition-colors"
                             >
+                              <span className="material-symbols-outlined text-[15px]">reply</span>
                               Kembalikan
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleReject(izin)}
-                              className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 transition-colors"
+                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition-colors"
                             >
+                              <span className="material-symbols-outlined text-[15px]">close</span>
                               Tolak
                             </button>
                             {activeTab === 'riwayat' && (
                               <button
+                                type="button"
                                 onClick={() => handleEdit(izin)}
-                                className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-colors"
+                                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700 transition-colors"
                               >
+                                <span className="material-symbols-outlined text-[15px]">edit</span>
                                 Edit
                               </button>
                             )}
@@ -616,7 +675,7 @@ export default function KonfirmasiIzin() {
                       )}
                     </div>
                   )}
-                </div>
+                </article>
               )
             })}
           </div>

@@ -293,7 +293,7 @@ export default function JadwalPerBulan() {
       </div>
 
       {activeTab === 'jadwal' && (
-        <div className="bg-surface-container-lowest border border-outline-variant shadow-[0_1px_3px_0_rgba(0,0,0,0.05)] rounded-xl p-6">
+        <div className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-6">
           <div className="flex justify-between items-center mb-6">
             <h3 className="font-h3 text-h3 text-on-surface">
               {months[selectedMonth]} {selectedYear}
@@ -427,7 +427,7 @@ export default function JadwalPerBulan() {
       {activeTab === 'buat' && canEdit && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Calendar */}
-          <div className="lg:col-span-2 bg-surface-container-lowest border border-outline-variant shadow-[0_1px_3px_0_rgba(0,0,0,0.05)] rounded-xl p-6">
+          <div className="lg:col-span-2 bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-6">
             <div className="flex justify-between items-center mb-6">
               <h3 className="font-h3 text-h3 text-on-surface">
                 {months[selectedMonth]} {selectedYear}
@@ -475,7 +475,7 @@ export default function JadwalPerBulan() {
 
           {/* Assignment Form */}
           <div className="lg:col-span-1 space-y-6">
-            <div className="bg-surface-container-lowest border border-outline-variant shadow-[0_1px_3px_0_rgba(0,0,0,0.05)] rounded-xl p-6">
+            <div className="bg-surface-container-lowest border border-outline-variant/60 shadow-sm rounded-2xl p-6">
               <h3 className="font-h3 text-h3 text-on-surface mb-4">
                 {selectedDates.length > 0 ? `Buat Jadwal (${selectedDates.length} tanggal)` : 'Pilih Tanggal'}
               </h3>
