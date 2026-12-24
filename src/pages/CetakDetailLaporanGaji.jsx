@@ -58,10 +58,6 @@ export default function CetakDetailLaporanGaji() {
     setLoading(false)
   }
 
-  const handlePrint = () => {
-    window.print()
-  }
-
   const totalHadirMuadzin = roster.reduce((sum, item) => sum + toNum(item.hadir_muadzin), 0)
   const totalHadirImam = roster.reduce((sum, item) => sum + toNum(item.hadir_imam), 0)
   const totalTanpaTugas = roster.reduce((sum, item) => sum + toNum(item.hadir_tanpa_penugasan), 0)
@@ -82,11 +78,41 @@ export default function CetakDetailLaporanGaji() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 print:bg-white py-6 print:py-0">
+    <div className="min-h-screen bg-gray-100 print:bg-white py-6 print:py-0">
       <style>{`
+        .pdf-doc {
+          font-family: Arial, Helvetica, sans-serif;
+          color: #000000;
+        }
+        .pdf-doc table {
+          border-collapse: collapse;
+          width: 100%;
+          table-layout: fixed;
+          border: 1px solid #000000;
+        }
+        .pdf-doc th, .pdf-doc td {
+          border: 1px solid #000000;
+          color: #000000;
+          padding: 5px 5px;
+          vertical-align: middle;
+          font-size: 9px;
+          line-height: 1.25;
+        }
+        .pdf-doc thead th {
+          background-color: #f3f4f6 !important;
+          font-weight: 700;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .pdf-doc tfoot td {
+          background-color: #f3f4f6 !important;
+          font-weight: 700;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
         @media print {
           @page { size: A4 landscape; margin: 10mm; }
-          body { background: white !important; }
+          body { background: #ffffff !important; color: #000000 !important; }
         }
       `}</style>
 
@@ -99,48 +125,52 @@ export default function CetakDetailLaporanGaji() {
           Kembali
         </button>
         <button
-          onClick={handlePrint}
+          onClick={() => window.print()}
           className="bg-primary-container text-white px-5 py-2.5 rounded-xl font-semibold shadow-md flex items-center gap-2 hover:bg-primary transition-colors text-sm"
         >
           <span className="material-symbols-outlined text-[20px]">print</span>
-          Cetak PDF
+          Cetak / Simpan PDF
         </button>
       </div>
 
+      <p className="no-print text-center text-xs text-gray-600 mb-3">
+        Tip: Pada dialog cetak, pilih orientasi <strong>Landscape</strong> &amp; tujuan <strong>Simpan sebagai PDF</strong> agar hasil tajam (vektor).
+      </p>
+
       <div
         id="print-area"
-        className="max-w-[297mm] mx-auto bg-white shadow-sm print:shadow-none p-6 print:p-0 text-black"
+        className="pdf-doc max-w-[297mm] mx-auto bg-white shadow-sm print:shadow-none p-6 print:p-0"
       >
         {/* Kop Surat */}
-        <div className="flex items-center gap-4 mb-3 border-b-2 border-black pb-2.5">
+        <div className="flex items-center gap-4 mb-3 pb-2.5" style={{ borderBottom: '2px solid #000000' }}>
           <div className="w-14 h-14 shrink-0 flex items-center justify-center">
             {profil?.logo_url && (
               <img src={profil.logo_url} alt="Logo Masjid" className="w-14 h-14 object-contain" />
             )}
           </div>
-          <div className="text-center flex-1">
+          <div className="text-center flex-1 text-black">
             <h1 className="text-[15px] font-bold uppercase leading-snug tracking-wide">
               {profil?.nama_masjid || 'Nama Masjid'}
             </h1>
-            <p className="text-[10px] text-gray-700 leading-snug">{profil?.alamat || 'Alamat Masjid'}</p>
-            <p className="text-[10px] text-gray-700 leading-snug">Telp. {profil?.nomor_kontak || '-'}</p>
+            <p className="text-[10px] leading-snug">{profil?.alamat || 'Alamat Masjid'}</p>
+            <p className="text-[10px] leading-snug">Telp. {profil?.nomor_kontak || '-'}</p>
           </div>
-          <div className="w-14 shrink-0 hidden sm:block print:block" />
+          <div className="w-14 shrink-0" />
         </div>
 
         {/* Judul */}
-        <div className="text-center mb-3">
+        <div className="text-center mb-3 text-black">
           <h2 className="text-[13px] font-bold uppercase tracking-wide leading-snug">
             Rincian Penerima Gaji dan Biaya Pengganti Transport Petugas Ibadah
           </h2>
-          <h3 className="text-[11px] font-semibold mt-0.5">
+          <h3 className="text-[11px] font-bold mt-0.5">
             Bulan {months[bulan]} {tahun}
           </h3>
         </div>
 
-        {/* Tabel Detail (Landscape 100% Proportional) */}
+        {/* Tabel Detail (Landscape 100% Proportional, Pure Black) */}
         <div className="overflow-x-auto print:overflow-visible">
-          <table className="w-full border-collapse border border-black text-[9.5px]" style={{ tableLayout: 'fixed' }}>
+          <table>
             <colgroup>
               <col style={{ width: '3.5%' }} />
               <col style={{ width: '17.5%' }} />
@@ -156,89 +186,71 @@ export default function CetakDetailLaporanGaji() {
               <col style={{ width: '11%' }} />
             </colgroup>
             <thead>
-              <tr className="bg-gray-100 leading-tight">
-                <th className="border border-black px-1 py-2 text-center font-bold align-middle">NO</th>
-                <th className="border border-black px-2 py-2 text-left font-bold align-middle">NAMA &amp; PERAN</th>
-                <th className="border border-black px-1 py-2 text-center font-bold align-middle">
-                  HDR<br />MUADZIN
-                </th>
-                <th className="border border-black px-1 py-2 text-center font-bold align-middle">
-                  HDR<br />IMAM
-                </th>
-                <th className="border border-black px-1 py-2 text-center font-bold align-middle">
-                  TANPA<br />TUGAS
-                </th>
-                <th className="border border-black px-1 py-2 text-center font-bold align-middle">IZIN</th>
-                <th className="border border-black px-1 py-2 text-center font-bold align-middle">ALPHA</th>
-                <th className="border border-black px-1.5 py-2 text-right font-bold align-middle">
-                  TRANSPORT<br />MUADZIN
-                </th>
-                <th className="border border-black px-1.5 py-2 text-right font-bold align-middle">
-                  TRANSPORT<br />IMAM
-                </th>
-                <th className="border border-black px-1.5 py-2 text-right font-bold align-middle">
-                  TOTAL<br />TRANSPORT
-                </th>
-                <th className="border border-black px-1.5 py-2 text-right font-bold align-middle">
-                  GAJI<br />POKOK
-                </th>
-                <th className="border border-black px-1.5 py-2 text-right font-bold align-middle">
-                  TOTAL<br />DITERIMA
-                </th>
+              <tr>
+                <th style={{ textAlign: 'center' }}>NO</th>
+                <th style={{ textAlign: 'left' }}>NAMA &amp; PERAN</th>
+                <th style={{ textAlign: 'center' }}>HDR<br />MUADZIN</th>
+                <th style={{ textAlign: 'center' }}>HDR<br />IMAM</th>
+                <th style={{ textAlign: 'center' }}>TANPA<br />TUGAS</th>
+                <th style={{ textAlign: 'center' }}>IZIN</th>
+                <th style={{ textAlign: 'center' }}>ALPHA</th>
+                <th style={{ textAlign: 'right' }}>TRANSPORT<br />MUADZIN</th>
+                <th style={{ textAlign: 'right' }}>TRANSPORT<br />IMAM</th>
+                <th style={{ textAlign: 'right' }}>TOTAL<br />TRANSPORT</th>
+                <th style={{ textAlign: 'right' }}>GAJI<br />POKOK</th>
+                <th style={{ textAlign: 'right' }}>TOTAL<br />DITERIMA</th>
               </tr>
             </thead>
             <tbody>
               {roster.map((item, index) => (
-                <tr key={item.id || index} className="break-inside-avoid">
-                  <td className="border border-black px-1 py-1.5 text-center align-middle">{index + 1}</td>
-                  <td className="border border-black px-2 py-1.5 text-left align-middle leading-tight break-words">
-                    <span className="font-semibold">{item.nama}</span>
-                    <span className="text-[8.5px] text-gray-600 capitalize block">{item.role}</span>
+                <tr key={item.id || index} style={{ breakInside: 'avoid' }}>
+                  <td style={{ textAlign: 'center' }}>{index + 1}</td>
+                  <td style={{ textAlign: 'left', wordBreak: 'break-word' }}>
+                    <div style={{ fontWeight: 700 }}>{item.nama}</div>
+                    <div style={{ fontSize: '8px', textTransform: 'capitalize' }}>{item.role}</div>
                   </td>
-                  <td className="border border-black px-1 py-1.5 text-center align-middle tabular-nums">{item.hadir_muadzin}</td>
-                  <td className="border border-black px-1 py-1.5 text-center align-middle tabular-nums">{item.hadir_imam}</td>
-                  <td className="border border-black px-1 py-1.5 text-center align-middle tabular-nums">{item.hadir_tanpa_penugasan || '-'}</td>
-                  <td className="border border-black px-1 py-1.5 text-center align-middle tabular-nums">{item.izin}</td>
-                  <td className="border border-black px-1 py-1.5 text-center align-middle tabular-nums">{item.alpha}</td>
-                  <td className="border border-black px-1.5 py-1.5 text-right align-middle tabular-nums whitespace-nowrap">{formatCurrency(item.transportMuadzin)}</td>
-                  <td className="border border-black px-1.5 py-1.5 text-right align-middle tabular-nums whitespace-nowrap">{formatCurrency(item.transportImam)}</td>
-                  <td className="border border-black px-1.5 py-1.5 text-right align-middle tabular-nums whitespace-nowrap">{formatCurrency(item.transport)}</td>
-                  <td className="border border-black px-1.5 py-1.5 text-right align-middle tabular-nums whitespace-nowrap">{formatCurrency(item.gaji)}</td>
-                  <td className="border border-black px-1.5 py-1.5 text-right align-middle font-bold tabular-nums whitespace-nowrap">{formatCurrency(item.total)}</td>
+                  <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{item.hadir_muadzin}</td>
+                  <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{item.hadir_imam}</td>
+                  <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{item.hadir_tanpa_penugasan || '-'}</td>
+                  <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{item.izin}</td>
+                  <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{item.alpha}</td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(item.transportMuadzin)}</td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(item.transportImam)}</td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(item.transport)}</td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(item.gaji)}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(item.total)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
-              <tr className="bg-gray-100 font-bold break-inside-avoid">
-                <td colSpan="2" className="border border-black px-2 py-2 text-center align-middle tracking-wide">
-                  TOTAL
-                </td>
-                <td className="border border-black px-1 py-2 text-center align-middle tabular-nums">{totalHadirMuadzin}</td>
-                <td className="border border-black px-1 py-2 text-center align-middle tabular-nums">{totalHadirImam}</td>
-                <td className="border border-black px-1 py-2 text-center align-middle tabular-nums">{totalTanpaTugas || '-'}</td>
-                <td className="border border-black px-1 py-2 text-center align-middle tabular-nums">{totalIzin || '-'}</td>
-                <td className="border border-black px-1 py-2 text-center align-middle tabular-nums">{totalAlpha || '-'}</td>
-                <td className="border border-black px-1.5 py-2 text-right align-middle tabular-nums whitespace-nowrap">{formatCurrency(totalTransportMuadzin)}</td>
-                <td className="border border-black px-1.5 py-2 text-right align-middle tabular-nums whitespace-nowrap">{formatCurrency(totalTransportImam)}</td>
-                <td className="border border-black px-1.5 py-2 text-right align-middle tabular-nums whitespace-nowrap">{formatCurrency(totalTransport)}</td>
-                <td className="border border-black px-1.5 py-2 text-right align-middle tabular-nums whitespace-nowrap">{formatCurrency(totalGaji)}</td>
-                <td className="border border-black px-1.5 py-2 text-right align-middle tabular-nums whitespace-nowrap">{formatCurrency(grandTotal)}</td>
+              <tr style={{ breakInside: 'avoid' }}>
+                <td colSpan="2" style={{ textAlign: 'center', letterSpacing: '0.03em' }}>TOTAL</td>
+                <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{totalHadirMuadzin}</td>
+                <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{totalHadirImam}</td>
+                <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{totalTanpaTugas || '-'}</td>
+                <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{totalIzin || '-'}</td>
+                <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{totalAlpha || '-'}</td>
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(totalTransportMuadzin)}</td>
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(totalTransportImam)}</td>
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(totalTransport)}</td>
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(totalGaji)}</td>
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(grandTotal)}</td>
               </tr>
             </tfoot>
           </table>
         </div>
 
         {/* Tanda Tangan */}
-        <div className="flex justify-between mt-7 px-8 break-inside-avoid text-[10px]">
+        <div className="flex justify-between mt-7 px-8 text-black text-[10px]" style={{ breakInside: 'avoid' }}>
           <div className="w-4/12 text-center">
-            <p className="font-semibold">Mengetahui,</p>
-            <p className="font-semibold">Ketua Takmir</p>
+            <p className="font-bold">Mengetahui,</p>
+            <p className="font-bold">Ketua Takmir</p>
             <div className="h-14"></div>
             <p className="font-bold underline">{profil?.ketua_takmir || '(Nama Ketua Takmir)'}</p>
           </div>
           <div className="w-4/12 text-center">
-            <p className="font-semibold">Marisa, {formatDate(new Date())}</p>
-            <p className="font-semibold">Bendahara</p>
+            <p className="font-bold">Marisa, {formatDate(new Date())}</p>
+            <p className="font-bold">Bendahara</p>
             <div className="h-14"></div>
             <p className="font-bold underline">{profil?.bendahara || '(Nama Bendahara)'}</p>
           </div>

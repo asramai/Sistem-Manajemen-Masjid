@@ -54,10 +54,6 @@ export default function CetakLaporanGaji() {
     setLoading(false)
   }
 
-  const handlePrint = () => {
-    window.print()
-  }
-
   const totalTransport = roster.reduce((sum, item) => sum + item.transport, 0)
   const totalGaji = roster.reduce((sum, item) => sum + item.gaji, 0)
   const grandTotal = roster.reduce((sum, item) => sum + item.total, 0)
@@ -71,11 +67,41 @@ export default function CetakLaporanGaji() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 print:bg-white py-6 print:py-0">
+    <div className="min-h-screen bg-gray-100 print:bg-white py-6 print:py-0">
       <style>{`
+        .pdf-doc {
+          font-family: Arial, Helvetica, sans-serif;
+          color: #000000;
+        }
+        .pdf-doc table {
+          border-collapse: collapse;
+          width: 100%;
+          table-layout: fixed;
+          border: 1px solid #000000;
+        }
+        .pdf-doc th, .pdf-doc td {
+          border: 1px solid #000000;
+          color: #000000;
+          padding: 6px 8px;
+          vertical-align: middle;
+          font-size: 10px;
+          line-height: 1.3;
+        }
+        .pdf-doc thead th {
+          background-color: #f3f4f6 !important;
+          font-weight: 700;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .pdf-doc tfoot td {
+          background-color: #f3f4f6 !important;
+          font-weight: 700;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
         @media print {
           @page { size: A4 portrait; margin: 12mm; }
-          body { background: white !important; }
+          body { background: #ffffff !important; color: #000000 !important; }
         }
       `}</style>
 
@@ -88,47 +114,51 @@ export default function CetakLaporanGaji() {
           Kembali
         </button>
         <button
-          onClick={handlePrint}
+          onClick={() => window.print()}
           className="bg-primary-container text-white px-5 py-2.5 rounded-xl font-semibold shadow-md flex items-center gap-2 hover:bg-primary transition-colors text-sm"
         >
           <span className="material-symbols-outlined text-[20px]">print</span>
-          Cetak PDF
+          Cetak / Simpan PDF
         </button>
       </div>
 
+      <p className="no-print text-center text-xs text-gray-600 mb-3">
+        Tip: Pada dialog cetak, pilih tujuan <strong>Simpan sebagai PDF</strong> agar hasil teks &amp; garis tajam (vektor) saat di-zoom.
+      </p>
+
       <div
         id="print-area"
-        className="max-w-[210mm] mx-auto bg-white shadow-sm print:shadow-none p-8 print:p-0 text-black"
+        className="pdf-doc max-w-[210mm] mx-auto bg-white shadow-sm print:shadow-none p-8 print:p-0"
       >
         {/* Kop Surat */}
-        <div className="flex items-center gap-4 mb-4 border-b-2 border-black pb-3">
+        <div className="flex items-center gap-4 mb-4 pb-3" style={{ borderBottom: '2px solid #000000' }}>
           <div className="w-16 h-16 shrink-0 flex items-center justify-center">
             {profil?.logo_url && (
               <img src={profil.logo_url} alt="Logo Masjid" className="w-16 h-16 object-contain" />
             )}
           </div>
-          <div className="text-center flex-1">
+          <div className="text-center flex-1 text-black">
             <h1 className="text-[15px] font-bold uppercase leading-snug tracking-wide">
               {profil?.nama_masjid || 'Nama Masjid'}
             </h1>
-            <p className="text-[10px] text-gray-700 leading-snug mt-0.5">{profil?.alamat || 'Alamat Masjid'}</p>
-            <p className="text-[10px] text-gray-700 leading-snug">Telp. {profil?.nomor_kontak || '-'}</p>
+            <p className="text-[10px] leading-snug mt-0.5">{profil?.alamat || 'Alamat Masjid'}</p>
+            <p className="text-[10px] leading-snug">Telp. {profil?.nomor_kontak || '-'}</p>
           </div>
-          <div className="w-16 shrink-0 hidden sm:block print:block" />
+          <div className="w-16 shrink-0" />
         </div>
 
         {/* Judul */}
-        <div className="text-center mb-4">
-          <h2 className="text-[13px] font-bold uppercase tracking-wide leading-snug">
+        <div className="text-center mb-4 text-black">
+          <h2 className="text-[12.5px] font-bold uppercase tracking-wide leading-snug">
             Daftar Penerima Gaji dan Biaya Pengganti Transport Petugas Ibadah
           </h2>
-          <h3 className="text-[11px] font-semibold mt-0.5">
+          <h3 className="text-[11px] font-bold mt-0.5">
             Bulan {months[bulan]} {tahun}
           </h3>
         </div>
 
         {/* Tabel Ringkas */}
-        <table className="w-full border-collapse border border-black text-[10px]" style={{ tableLayout: 'fixed' }}>
+        <table>
           <colgroup>
             <col style={{ width: '5%' }} />
             <col style={{ width: '28%' }} />
@@ -139,71 +169,67 @@ export default function CetakLaporanGaji() {
             <col style={{ width: '16%' }} />
           </colgroup>
           <thead>
-            <tr className="bg-gray-100">
-              <th className="border border-black px-1.5 py-2 text-center font-bold align-middle">NO</th>
-              <th className="border border-black px-2 py-2 text-left font-bold align-middle">NAMA PETUGAS</th>
-              <th className="border border-black px-1.5 py-2 text-center font-bold align-middle">TUGAS</th>
-              <th className="border border-black px-2 py-2 text-right font-bold align-middle">GAJI POKOK</th>
-              <th className="border border-black px-2 py-2 text-right font-bold align-middle">TRANSPORT</th>
-              <th className="border border-black px-2 py-2 text-right font-bold align-middle">JUMLAH</th>
-              <th className="border border-black px-1.5 py-2 text-center font-bold align-middle">TANDA TANGAN</th>
+            <tr>
+              <th style={{ textAlign: 'center' }}>NO</th>
+              <th style={{ textAlign: 'left' }}>NAMA PETUGAS</th>
+              <th style={{ textAlign: 'center' }}>TUGAS</th>
+              <th style={{ textAlign: 'right' }}>GAJI POKOK</th>
+              <th style={{ textAlign: 'right' }}>TRANSPORT</th>
+              <th style={{ textAlign: 'right' }}>JUMLAH</th>
+              <th style={{ textAlign: 'center' }}>TANDA TANGAN</th>
             </tr>
           </thead>
           <tbody>
             {roster.map((item, index) => (
-              <tr key={item.id || index} className="break-inside-avoid">
-                <td className="border border-black px-1.5 py-2 text-center align-middle">{index + 1}</td>
-                <td className="border border-black px-2 py-2 text-left align-middle font-medium break-words leading-tight">
-                  {item.nama}
-                </td>
-                <td className="border border-black px-1.5 py-2 text-center align-middle capitalize whitespace-nowrap">
-                  {item.role}
-                </td>
-                <td className="border border-black px-2 py-2 text-right align-middle tabular-nums whitespace-nowrap">
+              <tr key={item.id || index} style={{ breakInside: 'avoid' }}>
+                <td style={{ textAlign: 'center' }}>{index + 1}</td>
+                <td style={{ textAlign: 'left', fontWeight: 600, wordBreak: 'break-word' }}>{item.nama}</td>
+                <td style={{ textAlign: 'center', textTransform: 'capitalize' }}>{item.role}</td>
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                   {formatCurrency(item.gaji)}
                 </td>
-                <td className="border border-black px-2 py-2 text-right align-middle tabular-nums whitespace-nowrap">
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                   {formatCurrency(item.transport)}
                 </td>
-                <td className="border border-black px-2 py-2 text-right align-middle font-semibold tabular-nums whitespace-nowrap">
+                <td style={{ textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                   {formatCurrency(item.total)}
                 </td>
-                <td className="border border-black px-2 py-2 align-top h-12 text-[8px] text-gray-500">
+                <td style={{ verticalAlign: 'top', height: '48px', fontSize: '9px' }}>
                   {index + 1}.
                 </td>
               </tr>
             ))}
           </tbody>
           <tfoot>
-            <tr className="bg-gray-100 font-bold break-inside-avoid">
-              <td colSpan="3" className="border border-black px-2 py-2 text-center align-middle tracking-wide">
+            <tr style={{ breakInside: 'avoid' }}>
+              <td colSpan="3" style={{ textAlign: 'center', letterSpacing: '0.03em' }}>
                 TOTAL KESELURUHAN
               </td>
-              <td className="border border-black px-2 py-2 text-right align-middle tabular-nums whitespace-nowrap">
+              <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                 {formatCurrency(totalGaji)}
               </td>
-              <td className="border border-black px-2 py-2 text-right align-middle tabular-nums whitespace-nowrap">
+              <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                 {formatCurrency(totalTransport)}
               </td>
-              <td className="border border-black px-2 py-2 text-right align-middle tabular-nums whitespace-nowrap">
+              <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                 {formatCurrency(grandTotal)}
               </td>
-              <td className="border border-black px-1.5 py-2"></td>
+              <td></td>
             </tr>
           </tfoot>
         </table>
 
         {/* Tanda Tangan */}
-        <div className="flex justify-between mt-8 px-4 break-inside-avoid text-[10px]">
+        <div className="flex justify-between mt-8 px-4 text-black text-[10px]" style={{ breakInside: 'avoid' }}>
           <div className="w-5/12 text-center">
-            <p className="font-semibold">Mengetahui,</p>
-            <p className="font-semibold">Ketua Takmir</p>
+            <p className="font-bold">Mengetahui,</p>
+            <p className="font-bold">Ketua Takmir</p>
             <div className="h-16"></div>
             <p className="font-bold underline">{profil?.ketua_takmir || '(Nama Ketua Takmir)'}</p>
           </div>
           <div className="w-5/12 text-center">
-            <p className="font-semibold">Marisa, {formatDate(new Date())}</p>
-            <p className="font-semibold">Bendahara</p>
+            <p className="font-bold">Marisa, {formatDate(new Date())}</p>
+            <p className="font-bold">Bendahara</p>
             <div className="h-16"></div>
             <p className="font-bold underline">{profil?.bendahara || '(Nama Bendahara)'}</p>
           </div>

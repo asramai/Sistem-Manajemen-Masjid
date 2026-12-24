@@ -17,6 +17,7 @@ const HomePage = lazy(() => import('./pages/HomePage'))
 const CetakLaporanGaji = lazy(() => import('./pages/CetakLaporanGaji'))
 const CetakDetailLaporanGaji = lazy(() => import('./pages/CetakDetailLaporanGaji'))
 const CetakPresensiHarian = lazy(() => import('./pages/CetakPresensiHarian'))
+const AuditLog = lazy(() => import('./pages/AuditLog'))
 const MyProfile = lazy(() => import('./pages/MyProfile'))
 const PresensiSaya = lazy(() => import('./pages/PresensiSaya'))
 
@@ -37,11 +38,11 @@ const ROLE = {
 
 const ACCESS = {
   [ROLE.SUPER_ADMIN]: {
-    menu: ['beranda', 'presensi', 'jadwal', 'laporan', 'transport', 'izin', 'rekap', 'profil'],
+    menu: ['beranda', 'presensi', 'jadwal', 'laporan', 'transport', 'izin', 'rekap', 'audit-log', 'profil'],
     profilTabs: true,
   },
   [ROLE.ADMIN]: {
-    menu: ['beranda', 'jadwal', 'presensi', 'laporan', 'izin', 'profil'],
+    menu: ['beranda', 'jadwal', 'presensi', 'laporan', 'izin', 'audit-log', 'profil'],
     profilTabs: false,
   },
   [ROLE.PETUGAS]: {
@@ -49,7 +50,7 @@ const ACCESS = {
     profilTabs: false,
   },
   [ROLE.TAKMIR]: {
-    menu: ['beranda', 'jadwal', 'laporan', 'profil'],
+    menu: ['beranda', 'jadwal', 'laporan', 'audit-log', 'profil'],
     profilTabs: false,
   },
 }
@@ -58,11 +59,11 @@ const MENU_GROUPS = {
   [ROLE.SUPER_ADMIN]: [
     { key: 'utama', items: ['beranda', 'presensi', 'jadwal'] },
     { key: 'keuangan', items: ['laporan', 'transport'] },
-    { key: 'manajemen', items: ['izin', 'rekap', 'profil'] },
+    { key: 'manajemen', items: ['izin', 'rekap', 'audit-log', 'profil'] },
   ],
   [ROLE.ADMIN]: [
     { key: 'utama', items: ['beranda', 'presensi', 'izin'] },
-    { key: 'manajemen', items: ['jadwal', 'laporan', 'profil'] },
+    { key: 'manajemen', items: ['jadwal', 'laporan', 'audit-log', 'profil'] },
   ],
   [ROLE.PETUGAS]: [
     { key: 'utama', items: ['beranda', 'presensi-saya'] },
@@ -71,7 +72,7 @@ const MENU_GROUPS = {
   [ROLE.TAKMIR]: [
     { key: 'utama', items: ['beranda', 'jadwal'] },
     { key: 'keuangan', items: ['laporan'] },
-    { key: 'manajemen', items: ['profil'] },
+    { key: 'manajemen', items: ['audit-log', 'profil'] },
   ],
 }
 
@@ -93,6 +94,7 @@ const MENU_ITEMS = {
   'jadwal-saya': { label: 'Jadwal Saya', icon: 'calendar_today', path: '/jadwal-saya' },
   izin: { label: 'Izin', icon: 'event_busy', path: '/konfirmasi-izin' },
   rekap: { label: 'Rekap', icon: 'history', path: '/rekap' },
+  'audit-log': { label: 'Audit Log', icon: 'receipt_long', path: '/audit-log' },
   profil: { label: 'Manajemen', icon: 'manage_accounts', path: '/profil' },
   akun: { label: 'Profil Akun', icon: 'account_circle', path: '/akun' },
   presensi: { label: 'Presensi', icon: 'fact_check', path: '/presensi' },
@@ -478,6 +480,7 @@ export default function App() {
     '/profil',
     '/akun',
     '/rekap',
+    '/audit-log',
     '/biaya-transport',
     '/jadwal',
     '/jadwal-saya',
@@ -493,6 +496,7 @@ export default function App() {
     '/profil': '/profil',
     '/akun': '/akun',
     '/rekap': '/rekap',
+    '/audit-log': '/audit-log',
     '/biaya-transport': '/transport',
     '/jadwal': '/jadwal',
     '/jadwal-saya': '/jadwal-saya',
@@ -533,6 +537,7 @@ export default function App() {
         {currentPath === '/profil' && (role === ROLE.SUPER_ADMIN ? <UserManagement /> : <MyProfile />)}
         {currentPath === '/akun' && session && <MyProfile />}
         {currentPath === '/rekap' && isAllowed('/rekap') && <RekapKehadiranSaya />}
+        {currentPath === '/audit-log' && isAllowed('/audit-log') && <AuditLog />}
         {currentPath === '/biaya-transport' && isAllowed('/transport') && <BiayaTransport />}
         {currentPath === '/jadwal' && isAllowed('/jadwal') && <JadwalPerBulan />}
         {currentPath === '/jadwal-saya' && isAllowed('/jadwal-saya') && <JadwalSaya />}

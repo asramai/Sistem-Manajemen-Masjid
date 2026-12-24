@@ -64,7 +64,6 @@ export default function CetakPresensiHarian() {
       jadwalMap[j.id] = j.nama_sholat
     })
 
-    // matrix[tanggal][prayerKey] = { imam: [], muadzin: [] }
     const matrix = {}
     ;(presensiRes.data || []).forEach((pr) => {
       const rawPrayer = jadwalMap[pr.jadwal_id]
@@ -133,11 +132,42 @@ export default function CetakPresensiHarian() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 print:bg-white py-6 print:py-0">
+    <div className="min-h-screen bg-gray-100 print:bg-white py-6 print:py-0">
       <style>{`
+        .pdf-doc {
+          font-family: Arial, Helvetica, sans-serif;
+          color: #000000;
+        }
+        .pdf-doc table {
+          border-collapse: collapse;
+          width: 100%;
+          table-layout: fixed;
+          border: 1px solid #000000;
+        }
+        .pdf-doc th, .pdf-doc td {
+          border: 1px solid #000000;
+          color: #000000;
+          padding: 4px 5px;
+          vertical-align: top;
+          font-size: 8.5px;
+          line-height: 1.25;
+        }
+        .pdf-doc thead th {
+          background-color: #f3f4f6 !important;
+          font-weight: 700;
+          vertical-align: middle;
+          text-align: center;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .pdf-doc tr.jumat-row td {
+          background-color: #f9f9f9 !important;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
         @media print {
           @page { size: A4 landscape; margin: 8mm; }
-          body { background: white !important; }
+          body { background: #ffffff !important; color: #000000 !important; }
         }
       `}</style>
 
@@ -154,43 +184,47 @@ export default function CetakPresensiHarian() {
           className="bg-primary-container text-white px-5 py-2.5 rounded-xl font-semibold shadow-md flex items-center gap-2 hover:bg-primary transition-colors text-sm"
         >
           <span className="material-symbols-outlined text-[20px]">print</span>
-          Cetak PDF
+          Cetak / Simpan PDF
         </button>
       </div>
 
+      <p className="no-print text-center text-xs text-gray-600 mb-3">
+        Tip: Pada dialog cetak, pilih orientasi <strong>Landscape</strong> &amp; tujuan <strong>Simpan sebagai PDF</strong> agar hasil tajam (vektor).
+      </p>
+
       <div
         id="print-area"
-        className="max-w-[297mm] mx-auto bg-white shadow-sm print:shadow-none p-6 print:p-0 text-black"
+        className="pdf-doc max-w-[297mm] mx-auto bg-white shadow-sm print:shadow-none p-6 print:p-0"
       >
         {/* Kop Surat */}
-        <div className="flex items-center gap-4 mb-2.5 border-b-2 border-black pb-2">
+        <div className="flex items-center gap-4 mb-2.5 pb-2" style={{ borderBottom: '2px solid #000000' }}>
           <div className="w-12 h-12 shrink-0 flex items-center justify-center">
             {profil?.logo_url && (
               <img src={profil.logo_url} alt="Logo Masjid" className="w-12 h-12 object-contain" />
             )}
           </div>
-          <div className="text-center flex-1">
+          <div className="text-center flex-1 text-black">
             <h1 className="text-[14px] font-bold uppercase leading-snug tracking-wide">
               {profil?.nama_masjid || 'Nama Masjid'}
             </h1>
-            <p className="text-[9.5px] text-gray-700 leading-snug">{profil?.alamat || 'Alamat Masjid'}</p>
-            <p className="text-[9.5px] text-gray-700 leading-snug">Telp. {profil?.nomor_kontak || '-'}</p>
+            <p className="text-[9.5px] leading-snug">{profil?.alamat || 'Alamat Masjid'}</p>
+            <p className="text-[9.5px] leading-snug">Telp. {profil?.nomor_kontak || '-'}</p>
           </div>
-          <div className="w-12 shrink-0 hidden sm:block print:block" />
+          <div className="w-12 shrink-0" />
         </div>
 
         {/* Judul */}
-        <div className="text-center mb-2.5">
+        <div className="text-center mb-2.5 text-black">
           <h2 className="text-[12.5px] font-bold uppercase tracking-wide leading-snug">
             Laporan Presensi Harian Petugas Ibadah (Imam &amp; Muadzin)
           </h2>
-          <p className="text-[10px] font-semibold mt-0.5">
+          <p className="text-[10px] font-bold mt-0.5">
             Bulan {MONTHS[bulan]} {tahun} &bull; Total Kehadiran Tercatat: {totalSlotsFilled}
           </p>
         </div>
 
         {/* Tabel Presensi Harian */}
-        <table className="w-full border-collapse border border-black text-[8.5px]" style={{ tableLayout: 'fixed' }}>
+        <table>
           <colgroup>
             <col style={{ width: '7.5%' }} />
             <col style={{ width: '18.5%' }} />
@@ -200,14 +234,10 @@ export default function CetakPresensiHarian() {
             <col style={{ width: '18.5%' }} />
           </colgroup>
           <thead>
-            <tr className="bg-gray-100">
-              <th className="border border-black px-1 py-1.5 text-center font-bold align-middle">
-                TGL / HARI
-              </th>
+            <tr>
+              <th>TGL / HARI</th>
               {PRAYER_COLUMNS.map((col) => (
-                <th key={col.key} className="border border-black px-1.5 py-1.5 text-center font-bold align-middle">
-                  {col.label}
-                </th>
+                <th key={col.key}>{col.label}</th>
               ))}
             </tr>
           </thead>
@@ -215,37 +245,35 @@ export default function CetakPresensiHarian() {
             {daysData.map((row) => (
               <tr
                 key={row.tanggal}
-                className={`break-inside-avoid ${row.isFriday ? 'bg-amber-50/70' : ''}`}
+                className={row.isFriday ? 'jumat-row' : ''}
+                style={{ breakInside: 'avoid' }}
               >
-                <td className="border border-black px-1 py-1 text-center align-middle whitespace-nowrap">
-                  <span className="font-bold">{row.day}</span>
-                  <span className="text-gray-600 ml-1 text-[8px]">{row.dayShort}</span>
+                <td style={{ textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                  <strong>{row.day}</strong>{' '}
+                  <span>{row.dayShort}</span>
                 </td>
                 {PRAYER_COLUMNS.map((col) => {
                   const slot = row.slots[col.key]
                   const hasData = slot && (slot.imam.length > 0 || slot.muadzin.length > 0)
                   return (
-                    <td
-                      key={col.key}
-                      className="border border-black px-1.5 py-1 align-top leading-tight break-words"
-                    >
+                    <td key={col.key} style={{ wordBreak: 'break-word' }}>
                       {hasData ? (
-                        <div className="space-y-0.5">
+                        <div>
                           {slot.imam.length > 0 && (
                             <p>
-                              <strong className="text-gray-800">I:</strong>{' '}
+                              <strong>I:</strong>{' '}
                               {slot.imam.map((p) => (p.isRelawan ? `${p.nama} (R)` : p.nama)).join(', ')}
                             </p>
                           )}
                           {slot.muadzin.length > 0 && (
                             <p>
-                              <strong className="text-gray-800">M:</strong>{' '}
+                              <strong>M:</strong>{' '}
                               {slot.muadzin.map((p) => (p.isRelawan ? `${p.nama} (R)` : p.nama)).join(', ')}
                             </p>
                           )}
                         </div>
                       ) : (
-                        <p className="text-center text-gray-400">-</p>
+                        <p style={{ textAlign: 'center' }}>-</p>
                       )}
                     </td>
                   )
@@ -256,20 +284,20 @@ export default function CetakPresensiHarian() {
         </table>
 
         {/* Legenda & Tanda Tangan */}
-        <p className="text-[8.5px] text-gray-600 mt-1.5">
-          <strong>Keterangan:</strong> <strong>I</strong> = Imam &bull; <strong>M</strong> = Muadzin &bull; <strong>(R)</strong> = Relawan &bull; Baris berwarna kuning muda menandakan hari Jumat.
+        <p className="text-[8.5px] text-black mt-1.5">
+          <strong>Keterangan:</strong> <strong>I</strong> = Imam &bull; <strong>M</strong> = Muadzin &bull; <strong>(R)</strong> = Relawan &bull; Baris berlatar abu muda menandakan hari Jumat.
         </p>
 
-        <div className="flex justify-between mt-6 px-8 break-inside-avoid text-[10px]">
+        <div className="flex justify-between mt-6 px-8 text-black text-[10px]" style={{ breakInside: 'avoid' }}>
           <div className="w-4/12 text-center">
-            <p className="font-semibold">Mengetahui,</p>
-            <p className="font-semibold">Ketua Takmir</p>
+            <p className="font-bold">Mengetahui,</p>
+            <p className="font-bold">Ketua Takmir</p>
             <div className="h-12"></div>
             <p className="font-bold underline">{profil?.ketua_takmir || '(Nama Ketua Takmir)'}</p>
           </div>
           <div className="w-4/12 text-center">
-            <p className="font-semibold">Marisa, {formatDate(new Date())}</p>
-            <p className="font-semibold">Sekretaris</p>
+            <p className="font-bold">Marisa, {formatDate(new Date())}</p>
+            <p className="font-bold">Sekretaris</p>
             <div className="h-12"></div>
             <p className="font-bold underline">{profil?.sekretaris || '(Nama Sekretaris)'}</p>
           </div>

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import { useNavigate } from 'react-router-dom'
-import { downloadPDF, downloadExcel, downloadWord } from '../utils/download'
+import { downloadExcel, downloadWord } from '../utils/download'
 import { getMonthRange, getYearOptions } from '../utils/date'
 import { fetchPayrollRoster } from '../utils/payroll'
 
@@ -253,15 +253,11 @@ export default function LaporanGaji() {
 
     if (type === 'pdf') {
       navigate(`/cetak-laporan?bulan=${selectedMonth}&tahun=${selectedYear}`)
-      await waitForElement('print-area')
-      downloadPDF('print-area', `laporan-gaji-${months[selectedMonth]}-${selectedYear}.pdf`, 'portrait')
       return
     }
 
     if (type === 'pdf-detail') {
       navigate(`/cetak-detail?bulan=${selectedMonth}&tahun=${selectedYear}`)
-      await waitForElement('print-area')
-      downloadPDF('print-area', `laporan-gaji-detail-${months[selectedMonth]}-${selectedYear}.pdf`, 'landscape')
       return
     }
 
